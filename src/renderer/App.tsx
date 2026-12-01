@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, Center, Group, Kbd, Loader, Modal, Paper, SegmentedControl, Stack, Text, Title, UnstyledButton } from "@mantine/core";
+import { useOs } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { Spotlight, spotlight, type SpotlightActionGroupData } from "@mantine/spotlight";
 import { IconFileText, IconFlag, IconListCheck, IconMapPin, IconNote, IconPencil, IconPlus, IconSearch } from "@tabler/icons-react";
@@ -67,6 +68,8 @@ const Insights = lazy(() => import("./insights/Insights"));
 type View = "map" | "people" | "insights";
 
 function Shell({ workspace, saveState, update }: { workspace: Workspace; saveState: SaveState; update: Update }) {
+  const os = useOs({ getValueInEffect: false });
+  const usesCommandKey = os === "macos" || os === "ios";
   const [view, setView] = useState<View>("map");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<PanelTab>("processes");
@@ -212,10 +215,10 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
           value={view}
           onChange={(value) => setView(value as View)}
         />
-        <UnstyledButton className="search-trigger" onClick={() => spotlight.open()}>
+        <UnstyledButton className="search-trigger" aria-haspopup="dialog" aria-keyshortcuts={usesCommandKey ? "Meta+K" : "Control+K"} onClick={() => spotlight.open()}>
           <IconSearch size={15} />
           <span>Search</span>
-          <Kbd size="xs">⌘K</Kbd>
+          <Kbd size="xs" aria-hidden="true">{usesCommandKey ? "⌘K" : "Ctrl+K"}</Kbd>
         </UnstyledButton>
         <span className="spacer" />
         <Text size="xs" c={saveState === "error" ? "red" : "dimmed"} fw={saveState === "error" ? 600 : 400} className="save-state">

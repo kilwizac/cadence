@@ -46,7 +46,7 @@ Cadence is a local-first desktop app for turning tribal knowledge into a living 
 - **Insights dashboard:** See process status by area, approved SOP coverage, open notes by kind (`Improvement`, `Come back to`, `Issue`, `Question`) and age, mapped handoffs, and upcoming or overdue SOP reviews.
 - **Close documentation gaps:** Open a coverage gap to go to the exact process. Link an existing SOP or choose **Write an SOP** to start a draft already linked to that process. The gap closes when a linked SOP is approved.
 - **Follow-ups drawer:** Collects every unresolved note across the map. Choose a note here or in Insights to open its area and focus that exact note.
-- **Spotlight search (`⌘K`):** Open a matching area, process, SOP, or open note. Choosing a note scrolls it into view, even if the Notes tab was showing resolved items.
+- **Spotlight search (`⌘K` on macOS, `Ctrl+K` on Windows and Linux):** Open a matching area, process, SOP, or open note. Choosing a note scrolls it into view, even if the Notes tab was showing resolved items.
 
 ![Insights dashboard showing documentation coverage and process status](docs/screenshots/insights.png)
 
