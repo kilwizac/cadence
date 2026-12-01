@@ -85,7 +85,7 @@ export function PeopleView({ workspace, update }: { workspace: Workspace; update
             </Table.ScrollContainer>
           )}
         </Paper>
-        <TrainingMatrix people={people} areas={workspace.areas} />
+        <TrainingMatrix people={people} areas={workspace.areas} update={update} />
       </Stack>
       {editing && (
         <PersonForm
