@@ -8,6 +8,7 @@ import type { Process, Step } from "../../../shared/types";
 import { removeProcessStep, workflowEdges } from "../../../shared/workflow";
 import { newStep } from "../../model";
 import { EmptyState } from "../ui";
+import { ProcessFlowRouteCheck } from "./ProcessFlowRouteCheck";
 import { StepConnections } from "./StepConnections";
 import { STEP_TYPES, StepFields } from "./StepFields";
 import "./ProcessFlow.css";
@@ -150,6 +151,11 @@ export default function ProcessFlow({ process, edit }: { process: Process; edit:
     setRevealId(reveal ? id : undefined);
   };
 
+  const jumpToStep = (id: string) => {
+    selectStep(id, true);
+    stepText.current?.focus();
+  };
+
   const connect = (source: string, target: string) => {
     if (source === target || !process.steps.some((step) => step.id === target)) return;
     const id = crypto.randomUUID();
@@ -213,6 +219,7 @@ export default function ProcessFlow({ process, edit }: { process: Process; edit:
         {selected && (
           <Paper component="aside" aria-label="Step editor" withBorder p="sm" className="process-flow-sidebar">
             <Stack gap="sm">
+              <ProcessFlowRouteCheck steps={process.steps} edges={connections} onJump={jumpToStep} />
               <Select
                 ref={stepPicker}
                 label="Jump to step"
@@ -230,10 +237,7 @@ export default function ProcessFlow({ process, edit }: { process: Process; edit:
                 maxDropdownHeight={180}
                 data={process.steps.map((step, index) => ({ value: step.id, label: `${index + 1}. ${step.text.trim() || "Untitled step"}` }))}
                 value={selected.id}
-                onOptionSubmit={(id) => {
-                  selectStep(id, true);
-                  stepText.current?.focus();
-                }}
+                onOptionSubmit={jumpToStep}
               />
               <Textarea
                 ref={stepText}
