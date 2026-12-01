@@ -1,18 +1,73 @@
 import { useState, type FormEvent } from "react";
-import { ActionIcon, Button, Group, Paper, Select, Stack, Text, TextInput } from "@mantine/core";
+import { ActionIcon, Anchor, Button, Divider, Group, Paper, SegmentedControl, Select, Stack, Text, TextInput, VisuallyHidden } from "@mantine/core";
 import { IconArrowRight, IconX } from "@tabler/icons-react";
 import type { Area, Workspace } from "../../shared/types";
-import { newFlow } from "../model";
+import type { FlowTrace, TraceMode } from "../map/flowTrace";
+import { newFlow, plural } from "../model";
 import type { Update } from "../store";
 import { EmptyState } from "./ui";
 
-export function ConnectionsTab({ area, workspace, update }: { area: Area; workspace: Workspace; update: Update }) {
+type EditorProps = { area: Area; workspace: Workspace; update: Update };
+
+export function ConnectionsTab({ trace, onTraceMode, onOpenArea, ...editor }: EditorProps & {
+  trace: FlowTrace | null;
+  onTraceMode: (mode: TraceMode) => void;
+  onOpenArea: (id: string) => void;
+}) {
+  const { area, workspace } = editor;
+  const names = new Map(workspace.areas.map((item) => [item.id, item.name || "Untitled area"]));
+  const endpoint = (id: string, reached: boolean) => reached && id !== area.id
+    ? <Anchor component="button" type="button" size="sm" fw={600} underline="always" aria-label={`Open flows for ${names.get(id)}`} onClick={() => onOpenArea(id)}>{names.get(id)}</Anchor>
+    : names.get(id);
+
+  return (
+    <Stack gap="md" p="md">
+      <Stack gap={4}>
+        <Text size="sm" fw={600}>Handoff trace</Text>
+        <SegmentedControl<TraceMode>
+          fullWidth size="sm" aria-label="Handoff trace" value={trace?.direction ?? "adjacent"} onChange={onTraceMode}
+          data={[{ value: "adjacent", label: "Adjacent" }, { value: "upstream", label: "Upstream" }, { value: "downstream", label: "Downstream" }]}
+        />
+      </Stack>
+      <div hidden={trace !== null}><AdjacentFlows {...editor} /></div>
+      {trace && <>
+        <Text size="sm" c="dimmed" role="status">
+          {trace.hops.length
+            ? `${plural(trace.flowIds.size, "handoff")} · ${plural(trace.areaCount, "other area")}`
+            : `No ${trace.direction} handoffs for this area.`}
+        </Text>
+        {trace.hops.map((hop, index) => (
+          <Stack key={index} gap="xs">
+            <Divider label={`Hop ${index + 1}`} labelPosition="left" />
+            <Stack component="ul" gap="xs" m={0} p={0} aria-label={`Hop ${index + 1}`} style={{ listStyle: "none", overflowWrap: "anywhere" }}>
+              {hop.map((flow) => (
+                <li key={flow.id}>
+                  <Text size="sm" component="div">
+                    {endpoint(flow.from, trace.direction === "upstream")}
+                    <span aria-hidden="true"> → </span><VisuallyHidden> to </VisuallyHidden>
+                    {endpoint(flow.to, trace.direction === "downstream")}
+                  </Text>
+                  {flow.label && <Text size="xs" c="dimmed">{flow.label}</Text>}
+                </li>
+              ))}
+            </Stack>
+          </Stack>
+        ))}
+      </>}
+    </Stack>
+  );
+}
+
+function AdjacentFlows({ area, workspace, update }: EditorProps) {
   const [target, setTarget] = useState<string | null>(null);
   const [label, setLabel] = useState("");
   const others = workspace.areas.filter((a) => a.id !== area.id);
   const linked = new Set(workspace.flows.filter((flow) => flow.from === area.id).map((flow) => flow.to));
   const targets = others.filter((other) => !linked.has(other.id));
-  const nameOf = (id: string) => workspace.areas.find((a) => a.id === id)?.name || "Untitled area";
+  const nameOf = (id: string) => {
+    const item = workspace.areas.find((a) => a.id === id);
+    return item ? item.name || "Untitled area" : "Missing area";
+  };
   const outgoing = workspace.flows.filter((flow) => flow.from === area.id);
   const incoming = workspace.flows.filter((flow) => flow.to === area.id);
 
@@ -31,12 +86,12 @@ export function ConnectionsTab({ area, workspace, update }: { area: Area; worksp
       if (index >= 0) recipe(draft.flows, index);
     });
 
-  if (others.length === 0) {
+  if (others.length === 0 && !outgoing.length && !incoming.length) {
     return <EmptyState title="Nothing to connect yet" body="Add another area to the map, then show what this one hands off to it: parts, paperwork, information." />;
   }
 
   return (
-    <Stack gap="md" p="md">
+    <Stack gap="md">
       <Paper withBorder radius="md" p="sm" bg="var(--mantine-color-gray-0)">
         <form onSubmit={add}>
           <Stack gap="xs">

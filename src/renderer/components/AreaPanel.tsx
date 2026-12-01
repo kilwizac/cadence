@@ -1,6 +1,7 @@
 import { ActionIcon, Badge, Group, ScrollArea, Select, Stack, Tabs, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
 import { IconTrash, IconX } from "@tabler/icons-react";
 import type { Area, AreaKind, Workspace } from "../../shared/types";
+import type { FlowTrace, TraceMode } from "../map/flowTrace";
 import { AREA_KINDS, HUES, findArea, hueColor, openNotes, plural } from "../model";
 import type { Update } from "../store";
 import { storage } from "../storage";
@@ -18,6 +19,9 @@ export function AreaPanel({
   tab,
   focusProcess,
   onTab,
+  trace,
+  onTraceMode,
+  onOpenFlowArea,
   update,
   onClose,
   onOpenSop,
@@ -27,6 +31,9 @@ export function AreaPanel({
   tab: PanelTab;
   focusProcess: { id: string; request: number } | null;
   onTab: (tab: PanelTab) => void;
+  trace: FlowTrace | null;
+  onTraceMode: (mode: TraceMode) => void;
+  onOpenFlowArea: (id: string) => void;
   update: Update;
   onClose: () => void;
   onOpenSop: (sopId: string) => void;
@@ -115,6 +122,7 @@ export function AreaPanel({
             <Tabs.Tab
               key={item.id}
               value={item.id}
+              autoFocus={tab === "connections" && item.id === "connections"}
               rightSection={
                 item.count > 0 ? (
                   <Badge size="xs" variant="light" color={item.id === "notes" ? "orange" : "gray"} circle={item.count < 10}>
@@ -145,7 +153,7 @@ export function AreaPanel({
             <NotesTab area={area} update={update} />
           </Tabs.Panel>
           <Tabs.Panel value="connections">
-            <ConnectionsTab area={area} workspace={workspace} update={update} />
+            <ConnectionsTab area={area} workspace={workspace} update={update} trace={trace} onTraceMode={onTraceMode} onOpenArea={onOpenFlowArea} />
           </Tabs.Panel>
         </ScrollArea>
       </Tabs>

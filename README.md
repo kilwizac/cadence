@@ -18,7 +18,7 @@ Cadence is a local-first desktop app for turning tribal knowledge into a living 
 - **Equipment grows with your work:** Each process you add populates equipment props on that area's lot, giving you an at-a-glance sense of where work is concentrated.
 - **Explore from every angle:** Pan, zoom, frame your areas or the full site grid, rotate the camera across four compass bearings, and toggle map labels on or off.
 - **Use the map without 3D:** Open the area list to select areas by keyboard or place a new one at the next available address. The list opens automatically if the 3D map cannot load.
-- **Map handoffs between areas:** Connect areas with labeled directional routes; selecting an area highlights its incoming and outgoing flows.
+- **Map handoffs between areas:** Connect areas with labeled directional routes. Select an area for adjacent handoffs, or open its **Flows** tab and trace **Upstream** or **Downstream**. The same handoffs appear as a list so you can follow a branch without using the 3D view.
 
 ### Processes, RACI & Editable Flow Diagrams
 - **Track maturity:** Move every process from `Not mapped` → `Mapped` → `Documented` → `Optimized`, assign an owner, and define Responsible, Accountable, Consulted, and Informed (RACI) roles.

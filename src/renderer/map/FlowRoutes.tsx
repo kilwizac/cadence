@@ -84,7 +84,7 @@ function marking(points: FloorPoint[], active: boolean) {
   return { casing, ink, anchor, projectLabel };
 }
 
-function Route({ route: { flow, points }, active, dim, order }: { route: FlowRoute; active: boolean; dim: boolean; order: number }) {
+function Route({ route: { flow, points }, active, dim, outsideTrace, order }: { route: FlowRoute; active: boolean; dim: boolean; outsideTrace: boolean; order: number }) {
   const { casing, ink, anchor, projectLabel } = useMemo(() => marking(points, active), [points, active]);
   return (
     <group position-y={0.166}>
@@ -94,7 +94,7 @@ function Route({ route: { flow, points }, active, dim, order }: { route: FlowRou
       </mesh>
       <mesh rotation-x={-Math.PI / 2} renderOrder={order + 1}>
         <shapeGeometry args={[ink]} />
-        <meshBasicMaterial color={active ? "#075952" : dim ? "#667b75" : "#3d6460"} depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial color={active ? "#075952" : outsideTrace ? "#a8b5a9" : dim ? "#667b75" : "#3d6460"} depthWrite={false} toneMapped={false} />
       </mesh>
       {!dim && Boolean(flow.label?.trim()) && (
         <Html center position={[anchor[0], 0, anchor[1]]} calculatePosition={projectLabel} zIndexRange={[9, 1]} style={{ pointerEvents: "none" }}>
@@ -105,10 +105,10 @@ function Route({ route: { flow, points }, active, dim, order }: { route: FlowRou
   );
 }
 
-export function FlowRoutes({ flows, positions, selectedId }: { flows: Flow[]; positions: LotPositions; selectedId: string | null }) {
+export function FlowRoutes({ flows, positions, selectedId, tracedFlowIds }: { flows: Flow[]; positions: LotPositions; selectedId: string | null; tracedFlowIds?: ReadonlySet<string> }) {
   const routes = useMemo(() => routeFlows(flows, positions), [flows, positions]);
   return routes.map((route, i) => {
-    const active = route.flow.from === selectedId || route.flow.to === selectedId;
-    return <Route key={route.flow.id} route={route} active={active} dim={selectedId !== null && !active} order={2 + 2 * (i + (active ? routes.length : 0))} />;
+    const active = tracedFlowIds?.has(route.flow.id) ?? (route.flow.from === selectedId || route.flow.to === selectedId);
+    return <Route key={route.flow.id} route={route} active={active} dim={selectedId !== null && !active} outsideTrace={!!tracedFlowIds && !active} order={2 + 2 * (i + (active ? routes.length : 0))} />;
   });
 }

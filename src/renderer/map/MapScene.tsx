@@ -21,6 +21,7 @@ interface Props {
   areas: Area[];
   flows: Flow[];
   selectedId: string | null;
+  tracedFlowIds?: ReadonlySet<string>;
   placement: Placement | null;
   onSelect: (id: string | null) => void;
   onPlace: (cell: Cell) => void;
@@ -168,7 +169,7 @@ function CameraRig({ handle, turn, areas, selectedId }: Pick<Props, "areas" | "s
   return <MapControls makeDefault enableRotate={false} enableDamping={false} screenSpacePanning={false} zoomToCursor minZoom={MIN_ZOOM} maxZoom={MAX_ZOOM} />;
 }
 
-function Scene({ areas, flows, selectedId, placement, onSelect, onPlace, onMove, handle, turn }: Props & { handle: RefObject<MapHandle | null>; turn: number }) {
+function Scene({ areas, flows, selectedId, tracedFlowIds, placement, onSelect, onPlace, onMove, handle, turn }: Props & { handle: RefObject<MapHandle | null>; turn: number }) {
   const controls = useThree((state) => state.controls) as unknown as Controls | null;
   const canvas = useThree((state) => state.gl.domElement);
   const surface = useThree((state) => state.events.connected);
@@ -264,7 +265,7 @@ function Scene({ areas, flows, selectedId, placement, onSelect, onPlace, onMove,
         <planeGeometry args={[200, 200]} />
         <meshBasicMaterial visible={false} />
       </mesh>
-      <FlowRoutes flows={flows} positions={positions} selectedId={selectedId} />
+      <FlowRoutes flows={flows} positions={positions} selectedId={selectedId} tracedFlowIds={tracedFlowIds} />
       {areas.map((area) => {
         const cell = positions.get(area.id)!;
         const moving = draggingId === area.id;

@@ -11,6 +11,7 @@ import { FollowUps } from "./components/FollowUps";
 import { SopEditor } from "./components/SopEditor";
 import { WorkspaceMenu } from "./components/WorkspaceMenu";
 import { MapScene, type Placement } from "./map/MapScene";
+import { traceFlows, type TraceMode } from "./map/flowTrace";
 import { findArea, newArea, plural } from "./model";
 import { PeopleView } from "./people/PeopleView";
 import { useWorkspace, type SaveState, type Update } from "./store";
@@ -68,6 +69,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
   const [view, setView] = useState<View>("map");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<PanelTab>("processes");
+  const [traceMode, setTraceMode] = useState<TraceMode>("adjacent");
   const [focusProcess, setFocusProcess] = useState<{ id: string; request: number } | null>(null);
   const [placement, setPlacement] = useState<Placement | null>(null);
   const [adding, setAdding] = useState(false);
@@ -76,6 +78,9 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
   const [openSopId, setOpenSopId] = useState<string | null>(null);
 
   const selected = workspace.areas.find((area) => area.id === selectedId) ?? null;
+  const trace = useMemo(() => selectedId && tab === "connections" && traceMode !== "adjacent"
+    ? traceFlows(workspace.areas, workspace.flows, selectedId, traceMode)
+    : null, [selectedId, tab, traceMode, workspace.areas, workspace.flows]);
   const openSop = selected?.sops.find((sop) => sop.id === openSopId) ?? null;
   const totals = workspace.areas.reduce(
     (sum, area) => ({
@@ -104,6 +109,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
   const select = useCallback((id: string | null, nextTab: PanelTab = "processes", processId: string | null = null) => {
     if (id) setView("map");
     if (id !== selectedId || processId) setOpenSopId(null);
+    if (id !== selectedId || nextTab !== "processes" || processId) setTraceMode("adjacent");
     setSelectedId(id);
     setFocusProcess((previous) => processId ? { id: processId, request: (previous?.request ?? 0) + 1 } : null);
     if (id && (id !== selectedId || nextTab !== "processes" || processId)) setTab(nextTab);
@@ -237,6 +243,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
             areas={workspace.areas}
             flows={workspace.flows}
             selectedId={selectedId}
+            tracedFlowIds={trace?.flowIds}
             placement={placement}
             onSelect={(id) => select(id)}
             onPlace={(cell) => {
@@ -276,7 +283,13 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
             workspace={workspace}
             tab={tab}
             focusProcess={focusProcess}
-            onTab={setTab}
+            onTab={(next) => {
+              setTab(next);
+              if (next !== "connections") setTraceMode("adjacent");
+            }}
+            trace={trace}
+            onTraceMode={setTraceMode}
+            onOpenFlowArea={(id) => select(id, "connections")}
             update={update}
             onClose={() => select(null)}
             onOpenSop={setOpenSopId}
