@@ -2,6 +2,15 @@ import { ActionIcon, Group, NativeSelect, Paper, Stack, Text, TextInput } from "
 import { IconX } from "@tabler/icons-react";
 import type { Step } from "../../../shared/types";
 
+function destinationOptions(value: string, options: { value: string; label: string }[]) {
+  if (options.some((option) => option.value === value)) return { value, data: options };
+  return {
+    value: "",
+    data: [{ value: "", label: "Choose a valid destination", disabled: true }, ...options],
+    error: "The saved destination is unavailable.",
+  };
+}
+
 export function StepConnections({
   step,
   steps,
@@ -52,8 +61,7 @@ export function StepConnections({
               <NativeSelect
                 size="xs"
                 label={`Branch ${index + 1} destination`}
-                data={targets}
-                value={`step:${branch.targetStepId}`}
+                {...destinationOptions(`step:${branch.targetStepId}`, targets)}
                 onChange={(event) => {
                   const value = event.currentTarget.value;
                   edit((draft) => {
@@ -86,8 +94,9 @@ export function StepConnections({
       size="xs"
       label="Next step"
       description="Follow the list order or choose a destination."
-      data={[{ value: "list", label: "Follow list order" }, { value: "end", label: "End this path" }, ...targets]}
-      value={typeof sequence === "object" ? `step:${sequence.targetStepId}` : sequence}
+      {...destinationOptions(typeof sequence === "object" ? `step:${sequence.targetStepId}` : sequence, [
+        { value: "list", label: "Follow list order" }, { value: "end", label: "End this path" }, ...targets,
+      ])}
       onChange={(event) => {
         const value = event.currentTarget.value;
         edit((draft) => void (draft.sequence = value === "list" || value === "end" ? value : { targetStepId: value.slice(5) }));

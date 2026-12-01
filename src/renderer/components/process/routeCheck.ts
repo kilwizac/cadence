@@ -1,5 +1,12 @@
 import type { Step } from "../../../shared/types";
-import type { workflowEdges } from "../../../shared/workflow";
+import { workflowRoutes, type workflowEdges } from "../../../shared/workflow";
+
+export function invalidDestinationSteps(steps: Step[]) {
+  return workflowRoutes(steps).flatMap((route, index) => {
+    const invalid = route.kind === "decision" ? route.outcomes.some(({ target }) => !target) : route.kind === "jump" && !route.target;
+    return invalid ? [index] : [];
+  });
+}
 
 export function checkRoutes(steps: Step[], edges: ReturnType<typeof workflowEdges>) {
   const outgoing = new Map<string, string[]>();

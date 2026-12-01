@@ -3,7 +3,7 @@ import { Accordion, Anchor, Group, ScrollArea, Stack, Text } from "@mantine/core
 import { IconRoute } from "@tabler/icons-react";
 import type { Step } from "../../../shared/types";
 import { plural } from "../../model";
-import { checkRoutes } from "./routeCheck";
+import { checkRoutes, invalidDestinationSteps } from "./routeCheck";
 import type { workflowEdges } from "../../../shared/workflow";
 
 export function ProcessFlowRouteCheck({ steps, edges, onJump }: {
@@ -12,12 +12,15 @@ export function ProcessFlowRouteCheck({ steps, edges, onJump }: {
   onJump: (id: string) => void;
 }) {
   const { missingOutcomes, unreachable } = useMemo(() => checkRoutes(steps, edges), [steps, edges]);
-  const count = missingOutcomes.length + unreachable.length;
-  const summary = plural(count, "finding");
+  const invalid = useMemo(() => invalidDestinationSteps(steps), [steps]);
+  const unconnected = missingOutcomes.filter((index) => !steps[index].branches?.length);
   const groups = [
-    { title: `${plural(missingOutcomes.length, "decision")} without an outcome`, indices: missingOutcomes },
+    { title: `${plural(unconnected.length, "decision")} without an outcome`, indices: unconnected },
+    { title: `${plural(invalid.length, "step")} with an invalid destination`, indices: invalid },
     { title: `${plural(unreachable.length, "step")} unreachable from step 1`, indices: unreachable },
   ];
+  const count = groups.reduce((total, group) => total + group.indices.length, 0);
+  const summary = plural(count, "finding");
   return (
     <Accordion keepMounted={false} chevronSize={14} transitionDuration={0} styles={{
       control: { paddingInline: 0 },
@@ -54,7 +57,7 @@ export function ProcessFlowRouteCheck({ steps, edges, onJump }: {
               </Stack>
             </ScrollArea.Autosize>
           ) : (
-            <Text size="sm" c="dimmed">Every step is reachable from step 1, and every decision has an outcome.</Text>
+            <Text size="sm" c="dimmed">Every step is reachable from step 1. All decisions have outcomes and all destinations are valid.</Text>
           )}
         </Accordion.Panel>
       </Accordion.Item>

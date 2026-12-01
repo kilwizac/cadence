@@ -1,10 +1,28 @@
 import { expect, test } from "bun:test";
 import type { Step } from "../../../shared/types";
-import { checkRoutes } from "./routeCheck";
+import { checkRoutes, invalidDestinationSteps } from "./routeCheck";
 import { workflowEdges } from "../../../shared/workflow";
 
 const check = (steps: Step[]) => checkRoutes(steps, workflowEdges(steps));
 const clear = { missingOutcomes: [], unreachable: [] };
+
+test("finds broken explicit destinations even when every step remains reachable", () => {
+  const steps: Step[] = [
+    { id: "choose", text: "", type: "decision", branches: [
+      { id: "keep", label: "Accept", targetStepId: "finish" },
+      { id: "lost", label: "Hold", targetStepId: "deleted" },
+    ] },
+    { id: "finish", text: "", sequence: { targetStepId: "finish" } },
+  ];
+  expect(check(steps)).toEqual(clear);
+  expect(invalidDestinationSteps(steps)).toEqual([0, 1]);
+  steps[0].branches![1].targetStepId = "finish";
+  steps[1].sequence = { targetStepId: "choose" };
+  expect(invalidDestinationSteps(steps)).toEqual([]);
+  steps[0].branches = [];
+  steps[1].sequence = "list";
+  expect(invalidDestinationSteps(steps)).toEqual([]);
+});
 
 test("empty and single-step paths do not need a connection", () => {
   expect(check([])).toEqual(clear);
