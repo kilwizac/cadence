@@ -1,6 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import { DomUtils, ElementType, parseDocument } from "htmlparser2";
-import { emptyWorkspace, newArea, newProcess, newWrittenSop } from "../src/renderer/model";
+import { emptyWorkspace, newArea, newNote, newProcess, newWrittenSop } from "../src/renderer/model";
+import { newPerson } from "../src/renderer/people/model";
 import type { Step } from "../src/shared/types";
 
 mock.module("electron", () => ({ app: undefined, BrowserWindow: undefined, dialog: undefined }));
@@ -84,6 +85,30 @@ test("keeps legacy steps in an ordinary ordered list and preserves the empty sta
   expect(printedSteps(html)).toEqual([[["Action: First"], ["Action: Second"]]]);
   expect(html).not.toContain("Start at step 1.");
   expect(html).toContain("No steps recorded.");
+});
+
+test("prints optional ownership and calendar dates on open improvements without expanding the appendix", () => {
+  const workspace = workspaceWithSteps([]);
+  const area = workspace.areas[0];
+  const owner = newPerson("Casey & Robin");
+  workspace.people.push(owner);
+  area.notes.push(
+    { ...newNote("improvement", "Check the fixture", area.processes[0].id), assigneeId: owner.id, dueDate: "2028-02-29" },
+    { ...newNote("improvement", "Relabel the rack"), assigneeId: "deleted-person", dueDate: "2028-03-01" },
+    newNote("improvement", "Undated note"),
+    { ...newNote("improvement", "Closed improvement"), resolved: true },
+    newNote("issue", "Not in the appendix"),
+  );
+  const html = manualPrintHtml(workspace);
+  const appendix = DomUtils.getElementById("appendix", parseDocument(html).children);
+  const items = DomUtils.findAll((node) => node.name === "li", appendix?.children ?? []);
+  expect(items.map((item) => item.children.map(DomUtils.textContent))).toEqual([
+    ["Inspect inbound parts: Check the fixture", "Assigned to: Casey & Robin · Due: 2028-02-29"],
+    ["Relabel the rack", "Due: 2028-03-01"],
+    ["Undated note"],
+  ]);
+  expect(html).toContain("Casey &amp; Robin");
+  expect(html).not.toContain("deleted-person");
 });
 
 test("escapes all process fields and keeps written SOP sanitization and date handling", () => {

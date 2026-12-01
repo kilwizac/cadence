@@ -63,8 +63,8 @@ function documentHtml(title: string, body: string) {
   .rich { margin-bottom: 16pt; }
   .rich h1, .rich h2 { font-size: 13pt; margin-top: 11pt; }
   .rich h3, .rich h4, .rich h5, .rich h6 { font-size: 11pt; margin-top: 9pt; }
-  .process-steps > li { break-inside: avoid; margin-bottom: 7pt; }
-  .step-details { color: #4a5669; }
+  .process-steps > li, #appendix li { break-inside: avoid; margin-bottom: 7pt; }
+  .item-details { color: #4a5669; }
   .step-outcomes { margin: 2pt 0 0; }
 </style></head><body>${body}</body></html>`;
 }
@@ -107,7 +107,7 @@ function processStepsHtml(steps: Step[]) {
       instruction = "<p><strong>End this path.</strong></p>";
     }
     return `<li><p><strong>${escape(stepTypes[type] ?? type)}:</strong> ${escape(step.text.trim() ? step.text : "Untitled step")}</p>${
-      details ? `<p class="step-details">${escape(details)}</p>` : ""
+      details ? `<p class="item-details">${escape(details)}</p>` : ""
     }${instruction}</li>`;
   }).join("");
   const decisionGuidance = routes.some((route) => route.kind === "decision")
@@ -143,7 +143,11 @@ export function manualPrintHtml(workspace: Workspace) {
     if (!open.length) return "";
     return `<section><h2>${escape(areaName(area))}</h2><ul>${open.map((note) => {
       const process = area.processes.find((item) => item.id === note.processId);
-      return `<li>${process ? `<strong>${escape(process.name || "Untitled process")}:</strong> ` : ""}${escape(note.text)}</li>`;
+      const assignee = people.get(note.assigneeId ?? "");
+      const schedule = [assignee && `Assigned to: ${assignee}`, note.dueDate && `Due: ${note.dueDate}`].filter(Boolean).join(" · ");
+      return `<li><p>${process ? `<strong>${escape(process.name || "Untitled process")}:</strong> ` : ""}${escape(note.text)}</p>${
+        schedule ? `<p class="item-details">${escape(schedule)}</p>` : ""
+      }</li>`;
     }).join("")}</ul></section>`;
   }).join("");
   return documentHtml(`${name} — Operations manual`, `<header class="brand">Cadence</header><main>
