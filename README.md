@@ -31,6 +31,7 @@ Cadence is a local-first desktop app for turning tribal knowledge into a living 
 
 ### SOPs, Revisions & Exports
 - **Write or attach:** Draft SOPs in a built-in rich-text editor (with a starter template) or drag and drop existing PDFs, Word docs, spreadsheets, and images. Attached files are copied into Cadence's local library so links never break.
+- **Find an area's SOPs:** Search by title or original filename and filter by approval status. Approved entries show their revision before you open them.
 - **Revise without losing track of training:** Approval locks the title and written instructions. Record a review without changing the revision, or move the SOP to draft, edit it, and approve a new revision. Training for earlier revisions then shows as outdated.
 - **Shareable exports:** Export individual SOPs to **PDF** or **Word (`.docx`)**, or generate a complete **Operations Manual PDF** with a cover page, table of contents, processes, SOPs, and an appendix of open improvement notes.
 
