@@ -3,11 +3,12 @@ import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import { MapControls } from "@react-three/drei";
 import { Vector3, type OrthographicCamera } from "three";
 import { ActionIcon, Button, Paper, Tooltip } from "@mantine/core";
-import { IconFocusCentered, IconGrid4x4, IconMinus, IconPlus, IconRotate2, IconRotateClockwise2, IconTags } from "@tabler/icons-react";
+import { IconFileCheck, IconFocusCentered, IconGrid4x4, IconMinus, IconPlus, IconRotate2, IconRotateClockwise2, IconTags } from "@tabler/icons-react";
 import type { Area, AreaKind, Flow } from "../../shared/types";
 import { canPlace, openNotes, placementBlock } from "../model";
 import { FlowRoutes } from "./FlowRoutes";
 import { MapAreaList } from "./MapAreaList";
+import { describeCoverage, type MapCoverage } from "./MapCoverage";
 import { LotPreview, MapLot } from "./MapLot";
 import { SiteBoard } from "./SiteBoard";
 import { cellAt, frameMap, lotCenter, MAX_ZOOM, MIN_ZOOM, viewpoint, type Cell } from "./mapView";
@@ -30,18 +31,28 @@ interface Props {
 
 export function MapScene(props: Props) {
   const [mode, setMode] = useState<"3d" | "list" | "failed">("3d");
+  const [showCoverage, setShowCoverage] = useState(false);
+  const coverage = useMemo(() => showCoverage
+    ? new Map(props.areas.map((area) => [area.id, describeCoverage(area)])) : undefined, [showCoverage, props.areas]);
   return (
     <div className={mode === "3d" ? "map-surface" : "map-surface map-surface-list"}>
-      <Button className="map-mode-control" size="compact-sm" variant="default" onClick={() => setMode(mode === "3d" ? "list" : "3d")}>
-        {mode === "3d" ? "Area list" : mode === "list" ? "Show 3D map" : "Retry 3D"}
-      </Button>
+      <div className="map-view-controls">
+        <Button className="map-mode-control" size="compact-sm" variant="default" onClick={() => setMode(mode === "3d" ? "list" : "3d")}>
+          {mode === "3d" ? "Area list" : mode === "list" ? "Show 3D map" : "Retry 3D"}
+        </Button>
+        <Tooltip label="Processes linked to at least one approved SOP in their area" withArrow>
+          <Button size="compact-sm" variant={showCoverage ? "filled" : "default"} color="blue.9" aria-pressed={showCoverage}
+            leftSection={<IconFileCheck size={15} aria-hidden />} onClick={() => setShowCoverage((shown) => !shown)}>Approved SOP coverage</Button>
+        </Tooltip>
+      </div>
       {mode === "3d" ? (
         <MapErrorBoundary onError={() => setMode("failed")}>
-          <Map3D {...props} />
+          <Map3D {...props} coverage={coverage} />
         </MapErrorBoundary>
       ) : (
         <MapAreaList
           areas={props.areas}
+          coverage={coverage}
           selectedId={props.selectedId}
           placing={props.placement !== null}
           unavailable={mode === "failed"}
@@ -70,7 +81,9 @@ class MapErrorBoundary extends Component<{ children: ReactNode; onError(): void 
   }
 }
 
-function Map3D(props: Props) {
+type SceneProps = Props & { coverage?: ReadonlyMap<string, MapCoverage> };
+
+function Map3D(props: SceneProps) {
   const handle = useRef<MapHandle | null>(null);
   const [turn, setTurn] = useState(0);
   const [labels, setLabels] = useState(true);
@@ -170,7 +183,7 @@ function CameraRig({ handle, turn, areas, selectedId }: Pick<Props, "areas" | "s
   return <MapControls makeDefault enableRotate={false} enableDamping={false} screenSpacePanning={false} zoomToCursor minZoom={MIN_ZOOM} maxZoom={MAX_ZOOM} />;
 }
 
-function Scene({ areas, flows, selectedId, tracedFlowIds, placement, onSelect, onPlace, onMove, handle, turn }: Props & { handle: RefObject<MapHandle | null>; turn: number }) {
+function Scene({ areas, flows, selectedId, tracedFlowIds, placement, onSelect, onPlace, onMove, coverage, handle, turn }: SceneProps & { handle: RefObject<MapHandle | null>; turn: number }) {
   const controls = useThree((state) => state.controls) as unknown as Controls | null;
   const canvas = useThree((state) => state.gl.domElement);
   const surface = useThree((state) => state.events.connected);
@@ -271,7 +284,7 @@ function Scene({ areas, flows, selectedId, tracedFlowIds, placement, onSelect, o
       <FlowRoutes flows={flows} positions={positions} selectedId={selectedId} tracedFlowIds={tracedFlowIds} />
       {areas.map((area) => (
         <MapLot key={area.id} cell={area} kind={area.kind} hue={area.hue} name={area.name || "Untitled area"}
-          processes={area.processes.length} openNotes={openNotes(area).length} selected={area.id === selectedId}
+          processes={area.processes.length} openNotes={openNotes(area).length} selected={area.id === selectedId} coverage={coverage?.get(area.id)}
           onPointerDown={placement || draggingId ? undefined : (event) => startDrag(event, area)}
           onSelect={placement || draggingId ? undefined : () => onSelect(area.id)} />
       ))}

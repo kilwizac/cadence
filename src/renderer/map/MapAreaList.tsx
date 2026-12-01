@@ -3,11 +3,13 @@ import { Button, Group, Paper, Stack, Text, TextInput, Title, UnstyledButton } f
 import type { Area } from "../../shared/types";
 import { plural } from "../model";
 import { firstFreeLot, lotAddress, lotDestination } from "./mapAreaListModel";
+import { CoverageBadge, type MapCoverage } from "./MapCoverage";
 import type { Cell } from "./mapView";
 import "./mapLotAddress.css";
 
 interface Props {
   areas: Area[];
+  coverage?: ReadonlyMap<string, MapCoverage>;
   selectedId: string | null;
   placing: boolean;
   unavailable: boolean;
@@ -48,7 +50,7 @@ function AddressForm({ areas, moving, onConfirm }: { areas: Area[]; moving?: Are
   );
 }
 
-export function MapAreaList({ areas, selectedId, placing, unavailable, onSelect, onPlace, onMove }: Props) {
+export function MapAreaList({ areas, coverage, selectedId, placing, unavailable, onSelect, onPlace, onMove }: Props) {
   const titleId = useId();
   const title = useRef<HTMLHeadingElement>(null);
   const lot = placing ? firstFreeLot(areas) : null;
@@ -84,11 +86,13 @@ export function MapAreaList({ areas, selectedId, placing, unavailable, onSelect,
               const address = lotAddress(area);
               const details = `${plural(area.processes.length, "process", "processes")} · ${plural(area.sops.length, "SOP")}`;
               const selected = selectedId === area.id;
+              const measure = coverage?.get(area.id);
               return (
                 <li key={area.id}>
-                  <UnstyledButton className="map-area-row" aria-label={`${name}, ${address}, ${details}`}
+                  <UnstyledButton className="map-area-row" aria-label={[`${name}, ${address}, ${details}`, measure?.detail].filter(Boolean).join(", ")}
                     aria-current={selected || undefined} onClick={() => onSelect(area.id)}>
                     <span>{name}<span className="map-area-row-detail">{details}</span></span>
+                    {measure && <CoverageBadge coverage={measure} />}
                     <span className="map-area-address">{address}</span>
                   </UnstyledButton>
                   {selected && !placing && <AddressForm areas={areas} moving={area} onConfirm={(cell) => onMove(area.id, cell)} />}

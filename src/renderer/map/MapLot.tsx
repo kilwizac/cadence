@@ -11,6 +11,7 @@ import { KIND_MODELS, modelUrl } from "./assets";
 import courtyardPaint from "./courtyard.svg";
 import yardPaint from "./loading-yard.svg";
 import { lotAddress } from "./mapAreaListModel";
+import { CoverageBadge, type MapCoverage } from "./MapCoverage";
 import { lotCenter, type Cell } from "./mapView";
 
 const DECK = 0.15;
@@ -125,22 +126,23 @@ interface LotProps {
   name: string;
   processes: number;
   openNotes?: number;
+  coverage?: MapCoverage;
   selected?: boolean;
   onPointerDown?: (event: ThreeEvent<PointerEvent>) => void;
   onSelect?: () => void;
 }
 
-export function MapLot({ cell, kind, hue, name, processes, openNotes = 0, selected, onPointerDown, onSelect }: LotProps) {
+export function MapLot({ cell, kind, hue, name, processes, openNotes = 0, selected, coverage, onPointerDown, onSelect }: LotProps) {
   const center = lotCenter(cell);
   const models = KIND_MODELS[kind];
   const courtyard = kind === "purchasing" || kind === "sales" || kind === "engineering" || kind === "office";
   const [heroHeight, setHeroHeight] = useState(0.7);
   const address = lotAddress(cell);
-  const details = [name, address, plural(processes, "process", "processes"), plural(openNotes, "open note")].join(", ");
+  const details = [name, address, plural(processes, "process", "processes"), plural(openNotes, "open note"), coverage?.detail].filter(Boolean).join(", ");
   return (
     <group position={[center.x, 0, center.z]} onPointerDown={onPointerDown} onClick={onPointerDown && ((event) => event.stopPropagation())}>
       <mesh geometry={plinth} position-y={DECK / 2} castShadow receiveShadow>
-        <meshStandardMaterial color={`hsl(${hue}, 49%, 56%)`} />
+        <meshStandardMaterial color={coverage?.color ?? `hsl(${hue}, 49%, 56%)`} />
       </mesh>
       <Suspense fallback={null}><Pavement courtyard={courtyard} /></Suspense>
       <mesh geometry={courtyard ? gardenFurniture : yardFurniture} position-y={DECK} castShadow receiveShadow>
@@ -154,15 +156,16 @@ export function MapLot({ cell, kind, hue, name, processes, openNotes = 0, select
       </Suspense>
       {selected && <Line points={corners} segments lineWidth={3} color="#2468c1" />}
       <Html position={[-0.32, DECK + heroHeight + 0.48, -0.32]} center zIndexRange={selected ? [26, 22] : [20, 12]} style={{ pointerEvents: onSelect ? "auto" : "none" }}>
-        <button type="button" className={`map-label${selected ? " selected" : ""}`} style={{ "--lot-accent": `hsl(${hue} 58% 48%)` } as CSSProperties}
+        <button type="button" className={`map-label${selected ? " selected" : ""}${coverage ? " map-label-coverage" : ""}`} style={{ "--lot-accent": `hsl(${hue} 58% 48%)` } as CSSProperties}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation();
             onSelect?.();
           }} disabled={!onSelect} aria-label={details} title={details} aria-expanded={Boolean(selected)}>
           <span className="map-label-name">{name}</span>
-          {processes > 0 && <span className="map-label-count">{processes}</span>}
+          {!coverage && processes > 0 && <span className="map-label-count">{processes}</span>}
           {openNotes > 0 && <span className="map-label-badge"><IconFlag3 size={10} stroke={2} />{openNotes}</span>}
+          {coverage && <CoverageBadge coverage={coverage} />}
         </button>
       </Html>
     </group>
