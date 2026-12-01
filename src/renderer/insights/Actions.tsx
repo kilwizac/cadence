@@ -53,7 +53,7 @@ export function SopReviews({ reviews, onOpenSop }: { reviews: InsightsData["revi
   );
 }
 
-export function Opportunities({ areas, opportunities, onOpenNotes }: { areas: Area[]; opportunities: InsightsData["opportunities"]; onOpenNotes: (areaId: string) => void }) {
+export function Opportunities({ areas, opportunities, onOpenNote }: { areas: Area[]; opportunities: InsightsData["opportunities"]; onOpenNote: (areaId: string, noteId: string) => void }) {
   const [areaId, setAreaId] = useState<string | null>(null);
   const [kind, setKind] = useState<string | null>(null);
   const rows = opportunities.filter(({ area, note }) => (!areaId || area.id === areaId) && (!kind || note.kind === kind));
@@ -109,7 +109,7 @@ export function Opportunities({ areas, opportunities, onOpenNotes }: { areas: Ar
                     <Table.Tr key={note.id}>
                       <Table.Td>{index + 1}</Table.Td>
                       <Table.Td>
-                        <Anchor component="button" type="button" size="sm" ta="left" onClick={() => onOpenNotes(area.id)} style={{ overflowWrap: "anywhere" }}>
+                        <Anchor component="button" type="button" size="sm" ta="left" onClick={() => onOpenNote(area.id, note.id)} style={{ overflowWrap: "anywhere" }}>
                           {note.text || "Untitled note"}
                         </Anchor>
                         <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>

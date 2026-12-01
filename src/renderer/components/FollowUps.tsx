@@ -5,7 +5,7 @@ import { NOTE_KINDS, hueColor, shortDate } from "../model";
 import type { Update } from "../store";
 import { EmptyState } from "./ui";
 
-export function FollowUps({ workspace, update, onJump, onClose }: { workspace: Workspace; update: Update; onJump: (areaId: string) => void; onClose: () => void }) {
+export function FollowUps({ workspace, update, onOpenNote, onClose }: { workspace: Workspace; update: Update; onOpenNote: (areaId: string, noteId: string) => void; onClose: () => void }) {
   const open = workspace.areas.flatMap((area) => area.notes.filter((note) => !note.resolved).map((note) => ({ area, note })));
 
   const resolve = (areaId: string, noteId: string) =>
@@ -41,7 +41,7 @@ export function FollowUps({ workspace, update, onJump, onClose }: { workspace: W
                 {items.map(({ area, note }) => (
                   <Group key={note.id} gap="sm" wrap="nowrap" align="flex-start" className="followup">
                     <Checkbox size="xs" mt={3} aria-label="Resolve note" onChange={() => resolve(area.id, note.id)} />
-                    <UnstyledButton onClick={() => onJump(area.id)} style={{ flex: 1, minWidth: 0 }}>
+                    <UnstyledButton onClick={() => onOpenNote(area.id, note.id)} style={{ flex: 1, minWidth: 0 }}>
                       <Text size="sm" style={{ overflowWrap: "anywhere" }}>
                         {note.text}
                       </Text>

@@ -6,7 +6,7 @@ import { AREA_KINDS, HUES, findArea, hueColor, openNotes, plural } from "../mode
 import type { Update } from "../store";
 import { storage } from "../storage";
 import { ConnectionsTab } from "./ConnectionsTab";
-import { NotesTab } from "./NotesTab";
+import { NotesTab, type NoteFocus } from "./NotesTab";
 import { ProcessesTab } from "./ProcessesTab";
 import { SopsTab } from "./SopsTab";
 import { HuePicker, confirmDelete } from "./ui";
@@ -18,6 +18,8 @@ export function AreaPanel({
   workspace,
   tab,
   focusProcess,
+  focusNote,
+  onNoteFocusHandled,
   onTab,
   trace,
   onTraceMode,
@@ -30,6 +32,8 @@ export function AreaPanel({
   workspace: Workspace;
   tab: PanelTab;
   focusProcess: { id: string; request: number } | null;
+  focusNote: NoteFocus | null;
+  onNoteFocusHandled: () => void;
   onTab: (tab: PanelTab) => void;
   trace: FlowTrace | null;
   onTraceMode: (mode: TraceMode) => void;
@@ -150,7 +154,7 @@ export function AreaPanel({
             <SopsTab area={area} update={update} onOpenSop={onOpenSop} />
           </Tabs.Panel>
           <Tabs.Panel value="notes">
-            <NotesTab area={area} update={update} />
+            <NotesTab area={area} update={update} focusNote={focusNote} onNoteFocusHandled={onNoteFocusHandled} />
           </Tabs.Panel>
           <Tabs.Panel value="connections">
             <ConnectionsTab area={area} workspace={workspace} update={update} trace={trace} onTraceMode={onTraceMode} onOpenArea={onOpenFlowArea} />

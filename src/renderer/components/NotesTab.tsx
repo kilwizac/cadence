@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { ActionIcon, Badge, Button, Checkbox, Group, Paper, SegmentedControl, Select, Stack, Text, Textarea } from "@mantine/core";
 import { IconX } from "@tabler/icons-react";
 import type { Area, NoteKind } from "../../shared/types";
@@ -6,11 +6,34 @@ import { NOTE_KINDS, findArea, labelOf, newNote, shortDate, toneOf } from "../mo
 import type { Update } from "../store";
 import { EmptyState, confirmDelete } from "./ui";
 
-export function NotesTab({ area, update }: { area: Area; update: Update }) {
+export type NoteFocus = { id: string };
+type NoteFilter = "open" | "resolved";
+
+export function NotesTab({ area, update, focusNote, onNoteFocusHandled }: {
+  area: Area;
+  update: Update;
+  focusNote: NoteFocus | null;
+  onNoteFocusHandled: () => void;
+}) {
   const [kind, setKind] = useState<NoteKind>("improvement");
   const [text, setText] = useState("");
   const [processId, setProcessId] = useState<string>("");
-  const [show, setShow] = useState<"open" | "resolved">("open");
+  const [filter, setFilter] = useState<NoteFilter>("open");
+  const target = focusNote && area.notes.find((note) => note.id === focusNote.id);
+  const targetFilter = target ? (target.resolved ? "resolved" : "open") : null;
+  const show = targetFilter ?? filter;
+  const targetCard = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!focusNote) return;
+    const card = targetCard.current;
+    if (targetFilter && card) {
+      setFilter(targetFilter);
+      card.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      card.focus({ preventScroll: true });
+    }
+    onNoteFocusHandled();
+  }, [focusNote, targetFilter, onNoteFocusHandled]);
 
   const add = (event?: FormEvent) => {
     event?.preventDefault();
@@ -67,11 +90,12 @@ export function NotesTab({ area, update }: { area: Area; update: Update }) {
       <SegmentedControl
         size="xs"
         value={show}
-        onChange={(value) => setShow(value as "open" | "resolved")}
+        onChange={(value) => setFilter(value as NoteFilter)}
         data={[
           { value: "open", label: `Open (${openCount})` },
           { value: "resolved", label: `Resolved (${area.notes.length - openCount})` },
         ]}
+        aria-label="Filter notes"
         style={{ alignSelf: "flex-start" }}
       />
 
@@ -82,7 +106,17 @@ export function NotesTab({ area, update }: { area: Area; update: Update }) {
         />
       ) : (
         visible.map((note) => (
-          <Paper key={note.id} withBorder radius="md" p="sm">
+          <Paper
+            key={note.id}
+            ref={note.id === focusNote?.id ? targetCard : undefined}
+            className="note-card"
+            role="group"
+            aria-label={note.text || "Untitled note"}
+            tabIndex={-1}
+            withBorder
+            radius="md"
+            p="sm"
+          >
             <Group wrap="nowrap" align="flex-start" gap="sm">
               <Checkbox
                 mt={2}

@@ -37,10 +37,10 @@ function ChartCard({ title, description, children }: { title: string; descriptio
   );
 }
 
-export default function Insights({ workspace, onOpenSop, onOpenNotes, onOpenProcess }: {
+export default function Insights({ workspace, onOpenSop, onOpenNote, onOpenProcess }: {
   workspace: Workspace;
   onOpenSop: (areaId: string, sopId: string) => void;
-  onOpenNotes: (areaId: string) => void;
+  onOpenNote: (areaId: string, noteId: string) => void;
   onOpenProcess: (areaId: string, processId: string) => void;
 }) {
   const data = getInsights(workspace);
@@ -169,7 +169,7 @@ export default function Insights({ workspace, onOpenSop, onOpenNotes, onOpenProc
             <SopReviews reviews={data.reviews} onOpenSop={onOpenSop} />
           </SimpleGrid>
 
-          <Opportunities areas={workspace.areas} opportunities={data.opportunities} onOpenNotes={onOpenNotes} />
+          <Opportunities areas={workspace.areas} opportunities={data.opportunities} onOpenNote={onOpenNote} />
         </Stack>
       </Container>
     </ScrollArea>

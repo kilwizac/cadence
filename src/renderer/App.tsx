@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, Center, Group, Kbd, Loader, Modal, Paper, SegmentedControl, Stack, Text, Title, UnstyledButton } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { Spotlight, spotlight, type SpotlightActionGroupData } from "@mantine/spotlight";
@@ -8,6 +8,7 @@ import { AreaForm } from "./components/AreaForm";
 import { AreaPanel, type PanelTab } from "./components/AreaPanel";
 import { CompanyProfileForm } from "./components/CompanyProfileForm";
 import { FollowUps } from "./components/FollowUps";
+import type { NoteFocus } from "./components/NotesTab";
 import { SopEditor } from "./components/SopEditor";
 import { WorkspaceMenu } from "./components/WorkspaceMenu";
 import { MapScene, type Placement } from "./map/MapScene";
@@ -71,6 +72,8 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
   const [tab, setTab] = useState<PanelTab>("processes");
   const [traceMode, setTraceMode] = useState<TraceMode>("adjacent");
   const [focusProcess, setFocusProcess] = useState<{ id: string; request: number } | null>(null);
+  const [focusNote, setFocusNote] = useState<NoteFocus | null>(null);
+  const spotlightNote = useRef<{ areaId: string; noteId: string } | null>(null);
   const [placement, setPlacement] = useState<Placement | null>(null);
   const [adding, setAdding] = useState(false);
   const [editingCompany, setEditingCompany] = useState(false);
@@ -111,6 +114,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
     if (id !== selectedId || processId) setOpenSopId(null);
     if (id !== selectedId || nextTab !== "processes" || processId) setTraceMode("adjacent");
     setSelectedId(id);
+    setFocusNote(null);
     setFocusProcess((previous) => processId ? { id: processId, request: (previous?.request ?? 0) + 1 } : null);
     if (id && (id !== selectedId || nextTab !== "processes" || processId)) setTab(nextTab);
   }, [selectedId]);
@@ -123,6 +127,15 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
     select(areaId, "sops");
     setOpenSopId(sopId);
   }, [select]);
+
+  const openAreaNote = useCallback((areaId: string, noteId: string) => {
+    setShowFollowUps(false);
+    setOpenSopId(null);
+    select(areaId, "notes");
+    setFocusNote({ id: noteId });
+  }, [select]);
+
+  const clearNoteFocus = useCallback(() => setFocusNote(null), []);
 
   const createArea = (name: string, hue: number, kind: Placement["kind"], x: number, y: number) => {
     const area = newArea(name, hue, kind, x, y);
@@ -164,7 +177,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
           label: note.text,
           description: area.name,
           leftSection: <IconNote size={18} />,
-          onClick: () => select(area.id, "notes"),
+          onClick: () => { spotlightNote.current = { areaId: area.id, noteId: note.id }; },
         })),
     );
     return [
@@ -233,7 +246,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
       {view === "insights" && (
         <main className="main">
           <Suspense fallback={<Center style={{ flex: 1 }}><Loader aria-label="Loading insights" /></Center>}>
-            <Insights workspace={workspace} onOpenSop={openAreaSop} onOpenNotes={(areaId) => select(areaId, "notes")} onOpenProcess={openAreaProcess} />
+            <Insights workspace={workspace} onOpenSop={openAreaSop} onOpenNote={openAreaNote} onOpenProcess={openAreaProcess} />
           </Suspense>
         </main>
       )}
@@ -273,7 +286,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
             </Paper>
           )}
 
-          {showFollowUps && <FollowUps workspace={workspace} update={update} onClose={() => setShowFollowUps(false)} onJump={(areaId) => select(areaId, "notes")} />}
+          {showFollowUps && <FollowUps workspace={workspace} update={update} onClose={() => setShowFollowUps(false)} onOpenNote={openAreaNote} />}
         </div>
 
         {selected && (
@@ -283,6 +296,8 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
             workspace={workspace}
             tab={tab}
             focusProcess={focusProcess}
+            focusNote={focusNote}
+            onNoteFocusHandled={clearNoteFocus}
             onTab={(next) => {
               setTab(next);
               if (next !== "connections") setTraceMode("adjacent");
@@ -321,6 +336,12 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
 
       <Spotlight
         actions={searchActions}
+        onSpotlightOpen={() => { spotlightNote.current = null; }}
+        onExitTransitionEnd={() => {
+          const target = spotlightNote.current;
+          spotlightNote.current = null;
+          if (target) openAreaNote(target.areaId, target.noteId);
+        }}
         shortcut="mod + K"
         tagsToIgnore={[]}
         limit={30}

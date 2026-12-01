@@ -3,6 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { app, type BrowserWindow, type NativeImage } from "electron";
+import { newArea, newNote } from "../src/renderer/model";
 import type { Workspace } from "../src/shared/types";
 
 const [userData, screenshot, companyName] = process.argv.slice(-3);
@@ -146,6 +147,108 @@ async function run() {
   });
   assert(!image.isEmpty(), "The offscreen capture is empty");
   await writeFile(screenshot, image.toPNG());
+
+  const fixture = await readWorkspace();
+  const firstArea = fixture.areas.find((area) => area.name === areaName);
+  assert(firstArea);
+  const secondArea = newArea("Packing", 215, firstArea.kind, firstArea.x < 2 ? firstArea.x + 2 : firstArea.x - 2, firstArea.y);
+  const targetText = "Audit shipment labels";
+  const firstNote = newNote("issue", targetText);
+  const secondNote = newNote("issue", targetText);
+  firstArea.notes.push(
+    ...Array.from({ length: 24 }, (_, index) => newNote("question", `Check staging lane ${index + 1}`)),
+    newNote("issue", `${targetText} weekly`),
+    firstNote,
+    { ...newNote("issue", "Sort reusable pallets"), resolved: true },
+  );
+  secondArea.notes.push(secondNote);
+  fixture.areas.push(secondArea);
+  await writeFile(join(userData, "workspace.json"), JSON.stringify(fixture));
+  await contents.loadURL(contents.getURL());
+
+  const click = (selector: string, label: string, context?: string) =>
+    waitFor(label, () => evaluate((selector, label, context) => {
+      const items = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter((item) =>
+        item.checkVisibility() && (!context || item.parentElement?.textContent?.includes(context)),
+      );
+      const control = items.find((item) => item.textContent?.trim() === label || item.firstElementChild?.textContent === label)
+        ?? items.find((item) => item.textContent?.trim().startsWith(label));
+      if (!control) return false;
+      control.focus();
+      control.click();
+      return true;
+    }, selector, label, context));
+  const expectNote = (from: string, area: string, scrolled = false) =>
+    waitFor(`${from} to focus "${targetText}" in ${area}`, () => evaluate((area, text, scrolled) => {
+      const panel = document.querySelector("aside.panel");
+      const note = document.activeElement;
+      const viewport = panel?.querySelector(".mantine-ScrollArea-viewport");
+      if (panel?.getAttribute("aria-label") !== `${area} details` || !viewport ||
+          !panel.contains(note) || note?.getAttribute("aria-label") !== text ||
+          !panel.querySelector('input[value="open"]:checked') ||
+          !Array.from(panel.querySelectorAll('[role="tab"][aria-selected="true"]')).some((tab) => tab.textContent?.startsWith("Notes")) ||
+          document.querySelector('.followups, [role="dialog"], [aria-label="Opportunities"]')) return false;
+      const bounds = note.getBoundingClientRect();
+      const frame = viewport.getBoundingClientRect();
+      return bounds.top >= frame.top && bounds.bottom <= frame.bottom && (!scrolled || viewport.scrollTop > 0);
+    }, area, targetText, scrolled));
+
+  await click("button.map-mode-control", "Area list");
+  await click("button.map-area-row", areaName);
+  await click('aside [role="tab"]', "Notes");
+  const showResolved = async () => {
+    await click("aside label", "Resolved");
+    await waitFor("the manual Resolved filter", () => evaluate(() =>
+      Boolean(document.querySelector('aside input[value="resolved"]:checked')),
+    ));
+  };
+
+  await showResolved();
+  await click("header .search-trigger", "Search");
+  await waitFor("the active Spotlight search input", () => evaluate(() =>
+    document.activeElement?.getAttribute("placeholder") === "Search areas, processes, SOPs and notes",
+  ));
+  await contents.insertText(targetText);
+  await waitFor("the exact Spotlight result to be selected by keyboard", () => evaluate(() => {
+    const actions = document.querySelectorAll('[role="dialog"] button[data-action]');
+    return actions.length === 3 && Boolean(actions[0].getAttribute("data-selected"));
+  }));
+  contents.sendInputEvent({ type: "keyDown", keyCode: "Down" });
+  contents.sendInputEvent({ type: "keyUp", keyCode: "Down" });
+  await waitFor("the next Spotlight result", () => evaluate((area, text) =>
+    document.querySelector('[role="dialog"] button[data-selected]')?.textContent === `${text}${area}`, areaName, targetText));
+  contents.sendInputEvent({ type: "keyDown", keyCode: "Enter" });
+  contents.sendInputEvent({ type: "keyUp", keyCode: "Enter" });
+  await expectNote("Spotlight", areaName, true);
+  contents.sendInputEvent({ type: "keyDown", keyCode: "Tab" });
+  contents.sendInputEvent({ type: "keyUp", keyCode: "Tab" });
+  await waitFor("the next Tab to reach the focused note's checkbox", () => evaluate((text) =>
+    document.activeElement?.getAttribute("aria-label") === "Resolve note" &&
+      document.activeElement.closest('[role="group"]')?.getAttribute("aria-label") === text, targetText));
+
+  for (let repeat = 0; repeat < 2; repeat++) {
+    await showResolved();
+    await click("header button", "Follow-ups");
+    await click(".followups .followup button", targetText, areaName);
+    await expectNote("Follow-ups on the same note again", areaName, true);
+  }
+  await click("button.map-area-row", areaName);
+  await waitFor("area-level navigation not to refocus the note", () => evaluate(() =>
+    document.activeElement?.classList.contains("map-area-row") &&
+      Boolean(document.querySelector('aside input[value="open"]:checked')),
+  ));
+
+  await click("header label", "Insights");
+  await click('[aria-label="Opportunities"] td button', targetText, secondArea.name);
+  await expectNote("Insights with identical note text in another area", secondArea.name);
+  await click('aside button[aria-label="Delete note"]', "");
+  await click('[role="dialog"] button', "Delete");
+  await waitFor("only the selected note to be deleted", async () => {
+    const saved = await readWorkspace();
+    return saved.areas.find((area) => area.id === secondArea.id)?.notes.length === 0 &&
+      saved.areas.find((area) => area.id === firstArea.id)?.notes.some((note) => note.id === firstNote.id) &&
+      await evaluate(() => document.querySelector("aside")?.textContent?.includes("Nothing open"));
+  });
 }
 
 run().then(() => app.exit(0), (error) => {
