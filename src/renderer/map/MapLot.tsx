@@ -6,7 +6,7 @@ import { Box3, BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32Buff
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { AreaKind } from "../../shared/types";
-import { plural } from "../model";
+import { FOOTPRINT, plural, type PlacementBlock } from "../model";
 import { KIND_MODELS, modelUrl } from "./assets";
 import courtyardPaint from "./courtyard.svg";
 import yardPaint from "./loading-yard.svg";
@@ -22,6 +22,51 @@ const slots = [
 const corners: [number, number, number][] = [];
 for (const x of [-1, 1]) for (const z of [-1, 1]) {
   corners.push([x * 0.72, DECK + 0.025, z], [x, DECK + 0.025, z], [x, DECK + 0.025, z], [x, DECK + 0.025, z * 0.72]);
+}
+
+const previewY = 0.025;
+const half = FOOTPRINT / 2;
+const outline: [number, number, number][] = [];
+const blockedOutline: typeof outline = [];
+for (const edge of [-half, half]) {
+  outline.push([-half, previewY, edge], [half, previewY, edge], [edge, previewY, -half], [edge, previewY, half]);
+  for (const [start, end] of [[-half, -0.62 * half], [-0.2 * half, 0.2 * half], [0.62 * half, half]]) {
+    blockedOutline.push([start, previewY, edge], [end, previewY, edge], [edge, previewY, start], [edge, previewY, end]);
+  }
+}
+const previewGrid: typeof outline = [
+  [-half, previewY, 0], [half, previewY, 0], [0, previewY, -half], [0, previewY, half],
+];
+
+export function LotPreview({ cell, moving, block }: { cell: Cell; moving: boolean; block: PlacementBlock | null }) {
+  const { x, z } = lotCenter(cell);
+  const points = block ? blockedOutline : outline;
+  const ink = block ? "#9a402e" : "#27685d";
+  const message = block?.reason === "boundary" ? "Beyond site boundary"
+    : block?.reason === "overlap" ? `Overlaps ${block.area.name.trim() || "Untitled area"}`
+    : moving ? "Release to move" : "Click to place";
+  const Icon = block ? IconBan : IconCheck;
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position-y={previewY} rotation-x={-Math.PI / 2} renderOrder={1}>
+        <planeGeometry args={[FOOTPRINT, FOOTPRINT]} />
+        <meshBasicMaterial color={ink} transparent opacity={0.16} depthWrite={false} toneMapped={false} />
+      </mesh>
+      <Line points={previewGrid} segments lineWidth={1.35} color={ink} transparent opacity={0.65}
+        depthWrite={false} toneMapped={false} renderOrder={2} />
+      <Line points={points} segments lineWidth={4.5} color="#fbf7e9" transparent
+        depthTest={false} depthWrite={false} toneMapped={false} renderOrder={3} />
+      <Line points={points} segments lineWidth={2.25} color={ink} transparent
+        depthTest={false} depthWrite={false} toneMapped={false} renderOrder={4} />
+      <Html position={[0, 0.6, 0]} zIndexRange={[28, 27]} style={{ pointerEvents: "none" }}>
+        <span className={`map-preview${block ? " blocked" : ""}`}>
+          <Icon size={14} aria-hidden />
+          <span>{message}</span>
+          {block?.reason !== "boundary" && <span className="preview-address">{lotAddress(cell)}</span>}
+        </span>
+      </Html>
+    </group>
+  );
 }
 
 function siteFurniture(courtyard: boolean) {
@@ -81,13 +126,11 @@ interface LotProps {
   processes: number;
   openNotes?: number;
   selected?: boolean;
-  preview?: "place" | "move";
-  invalid?: boolean;
   onPointerDown?: (event: ThreeEvent<PointerEvent>) => void;
   onSelect?: () => void;
 }
 
-export function MapLot({ cell, kind, hue, name, processes, openNotes = 0, selected, preview, invalid, onPointerDown, onSelect }: LotProps) {
+export function MapLot({ cell, kind, hue, name, processes, openNotes = 0, selected, onPointerDown, onSelect }: LotProps) {
   const center = lotCenter(cell);
   const models = KIND_MODELS[kind];
   const courtyard = kind === "purchasing" || kind === "sales" || kind === "engineering" || kind === "office";
@@ -95,49 +138,32 @@ export function MapLot({ cell, kind, hue, name, processes, openNotes = 0, select
   const address = lotAddress(cell);
   const details = [name, address, plural(processes, "process", "processes"), plural(openNotes, "open note")].join(", ");
   return (
-    <group position={[center.x, invalid ? 0.03 : 0, center.z]} onPointerDown={onPointerDown} onClick={onPointerDown && ((event) => event.stopPropagation())}>
-      {invalid ? (
-        <mesh position-y={DECK + 0.004} rotation-x={-Math.PI / 2}>
-          <planeGeometry args={[1.94, 1.94]} />
-          <meshBasicMaterial color="#b34731" transparent opacity={0.40} depthWrite={false} />
-        </mesh>
-      ) : (
-        <>
-          <mesh geometry={plinth} position-y={DECK / 2} castShadow receiveShadow>
-            <meshStandardMaterial color={`hsl(${hue}, 49%, 56%)`} />
-          </mesh>
-          <Suspense fallback={null}><Pavement courtyard={courtyard} /></Suspense>
-          <mesh geometry={courtyard ? gardenFurniture : yardFurniture} position-y={DECK} castShadow receiveShadow>
-            <meshStandardMaterial vertexColors flatShading />
-          </mesh>
-          <Suspense fallback={null}>
-            <Fitted id={models.hero} size={1.16} maxHeight={1.52} position={[-0.32, DECK, -0.32]} onHeight={setHeroHeight} />
-            {slots.slice(0, processes).map(([x, z, rotation], index) => (
-              <Fitted key={index} id={models.props[index % models.props.length]} size={0.49} maxHeight={0.68} position={[x, DECK, z]} rotation={rotation} />
-            ))}
-          </Suspense>
-        </>
-      )}
-      {(selected || preview) && <Line points={corners} segments lineWidth={3} color={invalid ? "#b43227" : "#2468c1"} />}
-      <Html position={invalid ? [0, DECK + 0.52, 0] : [-0.32, DECK + heroHeight + 0.48, -0.32]} center zIndexRange={selected || preview ? [26, 22] : [20, 12]} style={{ pointerEvents: onSelect && !preview ? "auto" : "none" }}>
-        {preview ? (
-          <span className={`map-preview${invalid ? " blocked" : ""}`}>
-            {invalid ? <IconBan size={14} /> : <IconCheck size={14} />}
-            {invalid ? "Can't place here" : preview === "move" ? "Drop here" : name}
-            {!invalid && <span className="preview-address">{address}</span>}
-          </span>
-        ) : (
-          <button type="button" className={`map-label${selected ? " selected" : ""}`} style={{ "--lot-accent": `hsl(${hue} 58% 48%)` } as CSSProperties}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              onSelect?.();
-            }} disabled={!onSelect} aria-label={details} title={details} aria-expanded={Boolean(selected)}>
-            <span className="map-label-name">{name}</span>
-            {processes > 0 && <span className="map-label-count">{processes}</span>}
-            {openNotes > 0 && <span className="map-label-badge"><IconFlag3 size={10} stroke={2} />{openNotes}</span>}
-          </button>
-        )}
+    <group position={[center.x, 0, center.z]} onPointerDown={onPointerDown} onClick={onPointerDown && ((event) => event.stopPropagation())}>
+      <mesh geometry={plinth} position-y={DECK / 2} castShadow receiveShadow>
+        <meshStandardMaterial color={`hsl(${hue}, 49%, 56%)`} />
+      </mesh>
+      <Suspense fallback={null}><Pavement courtyard={courtyard} /></Suspense>
+      <mesh geometry={courtyard ? gardenFurniture : yardFurniture} position-y={DECK} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors flatShading />
+      </mesh>
+      <Suspense fallback={null}>
+        <Fitted id={models.hero} size={1.16} maxHeight={1.52} position={[-0.32, DECK, -0.32]} onHeight={setHeroHeight} />
+        {slots.slice(0, processes).map(([x, z, rotation], index) => (
+          <Fitted key={index} id={models.props[index % models.props.length]} size={0.49} maxHeight={0.68} position={[x, DECK, z]} rotation={rotation} />
+        ))}
+      </Suspense>
+      {selected && <Line points={corners} segments lineWidth={3} color="#2468c1" />}
+      <Html position={[-0.32, DECK + heroHeight + 0.48, -0.32]} center zIndexRange={selected ? [26, 22] : [20, 12]} style={{ pointerEvents: onSelect ? "auto" : "none" }}>
+        <button type="button" className={`map-label${selected ? " selected" : ""}`} style={{ "--lot-accent": `hsl(${hue} 58% 48%)` } as CSSProperties}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelect?.();
+          }} disabled={!onSelect} aria-label={details} title={details} aria-expanded={Boolean(selected)}>
+          <span className="map-label-name">{name}</span>
+          {processes > 0 && <span className="map-label-count">{processes}</span>}
+          {openNotes > 0 && <span className="map-label-badge"><IconFlag3 size={10} stroke={2} />{openNotes}</span>}
+        </button>
       </Html>
     </group>
   );

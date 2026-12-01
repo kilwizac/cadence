@@ -14,7 +14,7 @@ Cadence is a local-first desktop app for turning tribal knowledge into a living 
 ## Features
 
 ### Isometric 3D Site Map & Handoffs
-- **Build your operational layout:** Choose from 9 area types (Shipping, Inventory, Purchasing, Sales, Engineering, Production, Quality, Maintenance, and Office), place them on an 18×18 site board, and drag lots to reorganize.
+- **Build your operational layout:** Place any of nine area types on an 18×18 site board, then drag lots to reorganize. A 2×2 outline previews each drop; if it is blocked, the map names the overlapping area or marks the site boundary.
 - **Equipment grows with your work:** Each process you add populates equipment props on that area's lot, giving you an at-a-glance sense of where work is concentrated.
 - **Explore from every angle:** Pan, zoom, frame your areas or the full site grid, rotate the camera across four compass bearings, and toggle map labels on or off.
 - **Use the map without 3D:** Open the area list to select areas by keyboard or place a new one at the next available address. The list opens automatically if the 3D map cannot load.

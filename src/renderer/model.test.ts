@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canPlace, emptyWorkspace, FOOTPRINT, GRID_SIZE, guessKind, migrate, newArea, newFileSop, newWrittenSop } from "./model";
+import { canPlace, emptyWorkspace, FOOTPRINT, GRID_SIZE, guessKind, migrate, newArea, newFileSop, newWrittenSop, placementBlock } from "./model";
 
 describe("canPlace", () => {
   const area = newArea("Production", 212, "production", 3, 3);
@@ -24,6 +24,20 @@ describe("canPlace", () => {
     const neighbor = newArea("Quality", 152, "quality", area.x + FOOTPRINT, area.y);
     expect(canPlace([area, neighbor], area.x, area.y, area.id)).toBe(true);
     expect(canPlace([area, neighbor], area.x + 1, area.y, area.id)).toBe(false);
+  });
+
+  test("reports the named area that blocks a placement, excluding the moving area", () => {
+    const neighbor = newArea("Quality", 152, "quality", area.x + FOOTPRINT, area.y);
+    const areas = [area, neighbor];
+    expect(placementBlock(areas, area.x + 1, area.y)).toEqual({ reason: "overlap", area });
+    expect(placementBlock(areas, area.x + 1, area.y, area.id)).toEqual({ reason: "overlap", area: neighbor });
+    expect(placementBlock(areas, area.x, area.y + 1, area.id)).toBeNull();
+  });
+
+  test("reports boundary overhang even if the footprint also overlaps an area", () => {
+    const corner = newArea("Shipping", 28, "shipping", last, last);
+    expect(placementBlock([corner], last + 1, last)).toEqual({ reason: "boundary" });
+    expect(placementBlock([corner], last, last + 1, corner.id)).toEqual({ reason: "boundary" });
   });
 });
 

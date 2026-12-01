@@ -5,10 +5,10 @@ import { Vector3, type OrthographicCamera } from "three";
 import { ActionIcon, Button, Paper, Tooltip } from "@mantine/core";
 import { IconFocusCentered, IconGrid4x4, IconMinus, IconPlus, IconRotate2, IconRotateClockwise2, IconTags } from "@tabler/icons-react";
 import type { Area, AreaKind, Flow } from "../../shared/types";
-import { canPlace, openNotes } from "../model";
+import { canPlace, openNotes, placementBlock } from "../model";
 import { FlowRoutes } from "./FlowRoutes";
 import { MapAreaList } from "./MapAreaList";
-import { MapLot } from "./MapLot";
+import { LotPreview, MapLot } from "./MapLot";
 import { SiteBoard } from "./SiteBoard";
 import { cellAt, frameMap, lotCenter, MAX_ZOOM, MIN_ZOOM, viewpoint, type Cell } from "./mapView";
 
@@ -222,10 +222,12 @@ function Scene({ areas, flows, selectedId, tracedFlowIds, placement, onSelect, o
     };
   }, [areas, surface, controls, onMove, onSelect]);
 
-  const ghostValid = Boolean(placement && hover && canPlace(areas, hover.x, hover.y));
+  const previewCell = (placement || draggingId) ? hover : null;
+  const block = previewCell ? placementBlock(areas, previewCell.x, previewCell.y, draggingId ?? undefined) : null;
+  const cursor = block ? "not-allowed" : placement && previewCell ? "copy" : draggingId ? "grabbing" : "grab";
   useEffect(() => {
-    canvas.style.cursor = placement ? (ghostValid ? "copy" : "not-allowed") : draggingId ? "grabbing" : "grab";
-  }, [canvas, placement, ghostValid, draggingId]);
+    canvas.style.cursor = cursor;
+  }, [canvas, cursor]);
 
   const trackHover = (event: ThreeEvent<PointerEvent>) => {
     if (!placement && !drag.current) return;
@@ -266,18 +268,13 @@ function Scene({ areas, flows, selectedId, tracedFlowIds, placement, onSelect, o
         <meshBasicMaterial visible={false} />
       </mesh>
       <FlowRoutes flows={flows} positions={positions} selectedId={selectedId} tracedFlowIds={tracedFlowIds} />
-      {areas.map((area) => {
-        const cell = positions.get(area.id)!;
-        const moving = draggingId === area.id;
-        return (
-          <MapLot key={area.id} cell={cell} kind={area.kind} hue={area.hue} name={area.name || "Untitled area"}
-            processes={area.processes.length} openNotes={openNotes(area).length} selected={area.id === selectedId}
-            preview={moving ? "move" : undefined} invalid={moving && !canPlace(areas, cell.x, cell.y, area.id)}
-            onPointerDown={placement ? undefined : (event) => startDrag(event, area)}
-            onSelect={placement ? undefined : () => onSelect(area.id)} />
-        );
-      })}
-      {placement && hover && <MapLot {...placement} cell={hover} processes={0} preview="place" invalid={!ghostValid} />}
+      {areas.map((area) => (
+        <MapLot key={area.id} cell={area} kind={area.kind} hue={area.hue} name={area.name || "Untitled area"}
+          processes={area.processes.length} openNotes={openNotes(area).length} selected={area.id === selectedId}
+          onPointerDown={placement || draggingId ? undefined : (event) => startDrag(event, area)}
+          onSelect={placement || draggingId ? undefined : () => onSelect(area.id)} />
+      ))}
+      {previewCell && <LotPreview cell={previewCell} moving={draggingId !== null} block={block} />}
     </>
   );
 }

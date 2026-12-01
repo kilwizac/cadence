@@ -242,9 +242,16 @@ export function setSopStatus(sop: Sop, status: SopStatus) {
 
 export const openNotes = (area: Area) => area.notes.filter((n) => !n.resolved);
 
+export type PlacementBlock = { reason: "boundary" } | { reason: "overlap"; area: Area };
+
+export function placementBlock(areas: Area[], x: number, y: number, ignoreId?: string): PlacementBlock | null {
+  if (x < 0 || y < 0 || x > GRID_SIZE - FOOTPRINT || y > GRID_SIZE - FOOTPRINT) return { reason: "boundary" };
+  const area = areas.find((a) => a.id !== ignoreId && Math.abs(a.x - x) < FOOTPRINT && Math.abs(a.y - y) < FOOTPRINT);
+  return area ? { reason: "overlap", area } : null;
+}
+
 export function canPlace(areas: Area[], x: number, y: number, ignoreId?: string) {
-  if (x < 0 || y < 0 || x > GRID_SIZE - FOOTPRINT || y > GRID_SIZE - FOOTPRINT) return false;
-  return !areas.some((a) => a.id !== ignoreId && Math.abs(a.x - x) < FOOTPRINT && Math.abs(a.y - y) < FOOTPRINT);
+  return placementBlock(areas, x, y, ignoreId) === null;
 }
 
 export const toneOf = <T extends string>(list: { value: T; tone: Tone }[], value: T) =>

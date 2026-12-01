@@ -112,9 +112,15 @@ body { background: #eceef2; -webkit-font-smoothing: antialiased; }
   display: inline-flex; align-items: center; gap: 2px; height: 16px; padding: 0 4px; border-radius: 3px;
   background: #f5dfac; color: #67451e; font-size: 10px; font-weight: 700;
 }
-.map-preview { background: #ecf6e9; color: #274b36; border-color: #73927e; }
-.map-preview.blocked { background: #fff2ed; color: #842f23; border-color: #b36050; }
-.preview-address { padding-left: 6px; border-left: 1px solid #afc7b3; font: 600 10px/1 ui-monospace, monospace; }
+.map-preview {
+  width: max-content; max-width: 240px; transform: translate(-50%, calc(-100% - 9px));
+  padding-block: 5px; white-space: normal; overflow-wrap: anywhere; line-height: 1.2;
+  background: #f1f8ef; color: #23584c; border-color: #668b7d;
+}
+.map-preview::after { color: inherit; border-color: currentColor; height: 9px; }
+.map-preview.blocked { background: #fff5ef; color: #873929; border-color: #a66958; }
+.map-preview svg, .preview-address { flex: none; }
+.preview-address { padding-left: 6px; border-left: 1px solid currentColor; font: 600 10px/1 ui-monospace, monospace; }
 .labels-hidden .map-label, .labels-hidden .flow-tag { display: none; }
 .flow-tag {
   display: block; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
