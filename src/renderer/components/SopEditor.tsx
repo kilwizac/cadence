@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ActionIcon, Button, Group, Menu, Modal, NumberInput, Paper, Select, Stack, Text, TextInput, Tooltip } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { RichTextEditor } from "@mantine/tiptap";
@@ -8,6 +9,7 @@ import { IconChevronDown, IconExternalLink, IconFileTypeDocx, IconFileTypePdf, I
 import type { Area, Attachment, Person, Sop, SopStatus } from "../../shared/types";
 import { DEFAULT_SOP_REVIEW_MONTHS, SOP_STATUSES, findArea, replaceSopAttachment, setSopStatus, setSopText, shortDate, touch } from "../model";
 import { SopTraining } from "../people/SopTraining";
+import { ATTACH_FILE_HELP, UNUSED_COPY_HELP } from "../sopImport";
 import type { Update } from "../store";
 import { hasDesktopFiles, storage } from "../storage";
 import { confirmDelete, runFileAction } from "./ui";
@@ -18,7 +20,7 @@ const formatSize = (bytes: number) =>
 function FileAttachment({ attachment, approved, replace }: {
   attachment?: Attachment;
   approved: boolean;
-  replace: (next: Attachment) => void;
+  replace: (next: Attachment) => boolean;
 }) {
   const mounted = useRef(false);
   const [picking, setPicking] = useState(false);
@@ -34,16 +36,15 @@ function FileAttachment({ attachment, approved, replace }: {
     try {
       const next = await storage.pickAttachment();
       if (!next) return;
-      if (!mounted.current) {
-        await storage.discardPickedAttachment(next.storedName).catch((err: unknown) =>
-          notifications.show({ color: "red", title: "Couldn't discard unused file", message: String(err) }));
+      if (!mounted.current || !replace(next)) {
+        await storage.discardUnusedAttachment(next.storedName).catch(() =>
+          notifications.show({ color: "red", title: "Couldn't remove the unused copy", message: UNUSED_COPY_HELP }));
         return;
       }
-      replace(next);
-      if (attachment) await storage.deleteAttachment(attachment.storedName).catch((err: unknown) =>
-        notifications.show({ color: "red", title: "Couldn't queue old file for cleanup", message: String(err) }));
-    } catch (err) {
-      if (mounted.current) setError(`Couldn't attach the file: ${err instanceof Error ? err.message : String(err)}`);
+      if (attachment) await storage.deleteAttachment(attachment.storedName).catch(() =>
+        notifications.show({ color: "red", title: "Couldn't remove the old file", message: "The replacement was attached. The old copy may remain in the workspace's attachments folder." }));
+    } catch {
+      if (mounted.current) setError(`Couldn't attach the file. ${ATTACH_FILE_HELP}`);
     } finally {
       if (mounted.current) setPicking(false);
     }
@@ -261,7 +262,11 @@ export function SopEditor({ area, sop, people, update, onClose }: { area: Area; 
         ) : (
           <FileAttachment key={JSON.stringify([area.id, approved, sop.revision, sop.attachment?.storedName])}
             attachment={sop.attachment} approved={approved}
-            replace={(next) => edit((s) => replaceSopAttachment(s, sop.attachment?.storedName, next))} />
+            replace={(next) => {
+              let adopted = false;
+              flushSync(() => edit((s) => { adopted = replaceSopAttachment(s, sop.attachment?.storedName, next); }));
+              return adopted;
+            }} />
         )}
       </Stack>
     </Modal>

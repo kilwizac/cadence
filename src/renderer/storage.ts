@@ -17,7 +17,7 @@ export const storage: OpsApi = window.ops ?? {
   async pickAttachment() {
     return null;
   },
-  async discardPickedAttachment() {},
+  async discardUnusedAttachment() {},
   importAttachment: unavailable,
   pathForFile: () => "",
   async openAttachment() {

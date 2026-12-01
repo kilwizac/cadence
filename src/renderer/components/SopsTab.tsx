@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Badge, Button, Group, NativeSelect, Paper, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
 import { Dropzone } from "@mantine/dropzone";
 import { notifications } from "@mantine/notifications";
@@ -7,6 +8,7 @@ import type { Area } from "../../shared/types";
 import { SOP_STATUSES, findArea, labelOf, newFileSop, newWrittenSop, plural, shortDate, toneOf } from "../model";
 import type { Update } from "../store";
 import { hasDesktopFiles, storage } from "../storage";
+import { importSopFiles } from "../sopImport";
 import { EmptyState } from "./ui";
 
 const statusOptions = [{ value: "all", label: "All statuses" }, ...SOP_STATUSES.map(({ value, label }) => ({ value, label }))];
@@ -14,6 +16,16 @@ const statusOptions = [{ value: "all", label: "All statuses" }, ...SOP_STATUSES.
 export function SopsTab({ area, update, onOpenSop }: { area: Area; update: Update; onOpenSop: (sopId: string) => void }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
+  const [importing, setImporting] = useState(false);
+  const available = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    const destination = new AbortController();
+    available.current = destination;
+    return () => {
+      destination.abort();
+      available.current = null;
+    };
+  }, []);
   const search = useRef<HTMLInputElement>(null);
   const term = query.trim().toLowerCase();
   const filtering = Boolean(term || status !== "all");
@@ -32,23 +44,28 @@ export function SopsTab({ area, update, onOpenSop }: { area: Area; update: Updat
     onOpenSop(sop.id);
   };
 
-  const attach = async () => {
-    const attachment = await storage.pickAttachment();
-    if (!attachment) return;
-    const sop = newFileSop(attachment);
-    update((draft) => void findArea(draft, area.id).sops.push(sop));
-    resetFilters();
-  };
-
-  const importDropped = async (files: File[]) => {
-    for (const file of files) {
-      try {
-        const attachment = await storage.importAttachment(storage.pathForFile(file));
+  const attach = async (files: File[] | null) => {
+    const destination = available.current;
+    if (!destination) return;
+    available.current = null;
+    setImporting(true);
+    try {
+      await importSopFiles(files, storage, destination.signal, (attachment) => {
         const sop = newFileSop(attachment);
-        update((draft) => void findArea(draft, area.id).sops.push(sop));
-        resetFilters();
-      } catch (error) {
-        notifications.show({ color: "red", title: `Couldn't attach ${file.name}`, message: error instanceof Error ? error.message : String(error) });
+        let adopted = false;
+        flushSync(() => update((draft) => {
+          const owner = draft.areas.find((item) => item.id === area.id);
+          if (!owner || destination.signal.aborted) return;
+          owner.sops.push(sop);
+          adopted = true;
+        }));
+        if (adopted) resetFilters();
+        return adopted;
+      }, (title, message) => notifications.show({ color: "red", title, message }));
+    } finally {
+      if (!destination.signal.aborted) {
+        available.current = destination;
+        setImporting(false);
       }
     }
   };
@@ -59,12 +76,12 @@ export function SopsTab({ area, update, onOpenSop }: { area: Area; update: Updat
         <Button variant="default" leftSection={<IconPencil size={16} />} onClick={write}>
           Write an SOP
         </Button>
-        <Button variant="default" leftSection={<IconPaperclip size={16} />} onClick={attach} disabled={!hasDesktopFiles}>
+        <Button variant="default" leftSection={<IconPaperclip size={16} />} onClick={() => attach(null)} loading={importing} disabled={!hasDesktopFiles}>
           Attach a file
         </Button>
       </Group>
 
-      <Dropzone onDrop={importDropped} disabled={!hasDesktopFiles} radius="md" p="md" className="sop-dropzone">
+      <Dropzone onDrop={attach} disabled={!hasDesktopFiles || importing} radius="md" p="md" className="sop-dropzone">
         <Group gap="sm" justify="center" wrap="nowrap" mih={area.sops.length ? 40 : 110} style={{ pointerEvents: "none" }}>
           <IconUpload size={22} stroke={1.6} color="var(--mantine-color-dimmed)" />
           <Stack gap={0}>

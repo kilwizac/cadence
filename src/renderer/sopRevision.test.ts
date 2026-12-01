@@ -61,3 +61,11 @@ test("a replacement can repair a missing attachment but not overwrite a newer on
   replaceSopAttachment(written, undefined, replacement);
   expect(written).toEqual(unchanged);
 });
+
+test("only an adopted replacement authorizes cleanup of the previous copy", () => {
+  const sop = newFileSop(original);
+  expect(replaceSopAttachment(sop, "no-longer-current.txt", replacement)).toBe(false);
+  expect(replaceSopAttachment(sop, original.storedName, replacement)).toBe(true);
+  setSopStatus(sop, "approved");
+  expect(replaceSopAttachment(sop, replacement.storedName, original)).toBe(false);
+});

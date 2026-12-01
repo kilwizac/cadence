@@ -28,7 +28,7 @@ let pendingData = 0;
 let dailyBackupPending = false;
 let lastBackupDay = "";
 const attachmentDeletes = new Set<string>();
-const unsavedPicks = new Set<string>();
+const unsavedImports = new Set<string>();
 const selectedBackups = new WeakMap<WebContents, { path: string; identity: string; selectionId: string }>();
 
 function withData<T>(operation: () => Promise<T>): Promise<T> {
@@ -66,14 +66,14 @@ ipcMain.handle("workspace:save", async (_event, workspace: Workspace) => {
     await fs.mkdir(root, { recursive: true });
     await fs.writeFile(`${target}.tmp`, JSON.stringify(workspace, null, 2));
     await fs.rename(`${target}.tmp`, target);
-    if (attachmentDeletes.size || unsavedPicks.size) {
+    if (attachmentDeletes.size || unsavedImports.size) {
       const used = new Set(workspace.areas.flatMap((area) => area.sops.map((sop) => sop.attachment?.storedName)));
-      for (const name of unsavedPicks) if (used.has(name)) unsavedPicks.delete(name);
+      for (const name of unsavedImports) if (used.has(name)) unsavedImports.delete(name);
       for (const name of attachmentDeletes) {
         if (used.has(name)) continue;
         await fs.rm(attachmentPath(name), { force: true });
         attachmentDeletes.delete(name);
-        unsavedPicks.delete(name);
+        unsavedImports.delete(name);
       }
     }
   });
@@ -88,6 +88,7 @@ async function importAttachment(source: string): Promise<Attachment> {
   const candidate = `${id}${extname(source)}`;
   const storedName = validAttachmentName(candidate) ? candidate : id;
   await fs.copyFile(source, attachmentPath(storedName), constants.COPYFILE_EXCL);
+  unsavedImports.add(storedName);
   return { storedName, originalName: basename(source), size: stats.size };
 }
 
@@ -104,17 +105,13 @@ ipcMain.handle("attachment:pick", async (event) => {
   const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
   const source = result.filePaths[0];
   if (result.canceled || !source) return null;
-  return withData(async () => {
-    const attachment = await importAttachment(source);
-    unsavedPicks.add(attachment.storedName);
-    return attachment;
-  });
+  return withData(() => importAttachment(source));
 });
 
-ipcMain.handle("attachment:discard-pick", (_event, storedName: string) => withData(async () => {
-  if (!unsavedPicks.has(storedName)) return;
+ipcMain.handle("attachment:discard-unused", (_event, storedName: string) => withData(async () => {
+  if (!unsavedImports.has(storedName)) return;
   await fs.rm(attachmentPath(storedName), { force: true });
-  unsavedPicks.delete(storedName);
+  unsavedImports.delete(storedName);
 }));
 
 ipcMain.handle("attachment:import", (_event, source: string) => withData(() => importAttachment(source)));
@@ -184,7 +181,7 @@ ipcMain.handle("backup:restore", (event, current: Workspace, selectionId: string
       throw error;
     });
     attachmentDeletes.clear();
-    unsavedPicks.clear();
+    unsavedImports.clear();
     return workspace;
   });
 });
