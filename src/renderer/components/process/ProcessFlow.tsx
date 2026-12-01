@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from "react";
-import { ActionIcon, Badge, Button, Group, NativeSelect, Paper, Stack, Text, Textarea, Tooltip, useComputedColorScheme } from "@mantine/core";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActionIcon, Badge, Button, Group, Paper, Select, Stack, Text, Textarea, Tooltip, useComputedColorScheme, type OptionsFilter } from "@mantine/core";
 import { IconArrowsMaximize, IconMinus, IconPlus, IconTrash } from "@tabler/icons-react";
 import { Graph, layout } from "@dagrejs/dagre";
-import { Background, Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps, type ReactFlowInstance } from "@xyflow/react";
+import { Background, Handle, MarkerType, Panel, Position, ReactFlow, useReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { Process, Step } from "../../../shared/types";
 import { newStep } from "../../model";
@@ -17,7 +17,32 @@ type StepNode = Node<{ step: Step; number: number }, "step">;
 const nodeWidth = 224;
 const nodeHeight = 102;
 const edgeColor = "var(--mantine-color-dimmed)";
-const fitOptions = { padding: 0.18, maxZoom: 1 };
+const fitOptions = { padding: 16, maxZoom: 1 };
+
+const filterSteps: OptionsFilter = ({ options, search }) => {
+  const term = search.trim().toLowerCase();
+  const number = /^#?(\d+)$/.exec(term)?.[1];
+  return options.filter((option) => "label" in option && (number ? option.label.startsWith(number) : option.label.toLowerCase().includes(term)));
+};
+
+function FlowControls({ target, onRevealed }: { target?: StepNode; onRevealed: () => void }) {
+  const { viewportInitialized, setCenter, zoomIn, zoomOut, fitView } = useReactFlow();
+  useEffect(() => {
+    if (!target || !viewportInitialized) return;
+    void setCenter(target.position.x + nodeWidth / 2, target.position.y + nodeHeight / 2, { zoom: 1 });
+    onRevealed();
+  }, [target, viewportInitialized, setCenter, onRevealed]);
+
+  return (
+    <Panel position="bottom-left">
+      <Group gap={4} aria-label="Flow zoom">
+        <Tooltip label="Zoom in"><ActionIcon variant="default" aria-label="Zoom in" onClick={() => void zoomIn()}><IconPlus size={16} /></ActionIcon></Tooltip>
+        <Tooltip label="Zoom out"><ActionIcon variant="default" aria-label="Zoom out" onClick={() => void zoomOut()}><IconMinus size={16} /></ActionIcon></Tooltip>
+        <Tooltip label="Fit flow"><ActionIcon variant="default" aria-label="Fit flow" onClick={() => void fitView(fitOptions)}><IconArrowsMaximize size={16} /></ActionIcon></Tooltip>
+      </Group>
+    </Panel>
+  );
+}
 
 function FlowStepNode({ data: { step, number }, selected }: NodeProps<StepNode>) {
   const { label, tone } = STEP_TYPES[step.type ?? "action"];
@@ -50,50 +75,52 @@ const nodeTypes = { step: FlowStepNode };
 export default function ProcessFlow({ process, edit }: { process: Process; edit: (recipe: (draft: Process) => void) => void }) {
   const [selectedId, setSelectedId] = useState(process.steps[0]?.id);
   const [deletingId, setDeletingId] = useState<string>();
-  const [canvas, setCanvas] = useState<ReactFlowInstance<StepNode, Edge>>();
+  const [revealId, setRevealId] = useState<string>();
   const addButton = useRef<HTMLButtonElement>(null);
-  const stepPicker = useRef<HTMLSelectElement>(null);
+  const stepPicker = useRef<HTMLInputElement>(null);
   const stepText = useRef<HTMLTextAreaElement>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
   const colorMode = useComputedColorScheme("light");
   const selected = process.steps.find((step) => step.id === selectedId) ?? process.steps[0];
 
-  const { nodes, edges } = useMemo(() => {
+  const connections = useMemo(() => workflowEdges(process.steps), [process.steps]);
+  const topology = JSON.stringify([process.steps.map((step) => step.id), connections.map(({ source, target }) => [source, target])]);
+  const positions = useMemo(() => {
+    const [ids, links]: [string[], [string, string][]] = JSON.parse(topology);
     const graph = new Graph()
       .setGraph({ rankdir: "TB", ranksep: 70, nodesep: 44 })
       .setDefaultEdgeLabel(() => ({}));
-    for (const step of process.steps) graph.setNode(step.id, { width: nodeWidth, height: nodeHeight });
-    const connections = workflowEdges(process.steps);
-    for (const { source, target } of connections) graph.setEdge(source, target);
+    for (const id of ids) graph.setNode(id, { width: nodeWidth, height: nodeHeight });
+    for (const [source, target] of links) graph.setEdge(source, target);
     layout(graph);
-
-    const nodes: StepNode[] = process.steps.map((step, index) => {
-      const { x, y } = graph.node(step.id);
-      return {
-        id: step.id,
-        type: "step",
-        position: { x: x - nodeWidth / 2, y: y - nodeHeight / 2 },
-        data: { step, number: index + 1 },
-        width: nodeWidth,
-        height: nodeHeight,
-        selected: step.id === selected?.id,
-        ariaLabel: `Step ${index + 1}: ${step.text || "Untitled step"}. ${STEP_TYPES[step.type ?? "action"].label}${step.role ? `, ${step.role}` : ""}`,
-      };
-    });
-    const edges: Edge[] = connections.map((connection) => ({
-      ...connection,
-      id: JSON.stringify([connection.source, connection.target]),
-      type: "smoothstep",
-      selectable: false,
-      markerEnd: { type: MarkerType.ArrowClosed, color: edgeColor },
-      style: { stroke: edgeColor, strokeWidth: 1.5 },
-      labelStyle: { fill: "var(--mantine-color-text)", fontWeight: 600 },
-      labelBgStyle: { fill: "var(--mantine-color-body)" },
-      labelBgPadding: [5, 3],
-      labelBgBorderRadius: 4,
+    return new Map(ids.map((id) => {
+      const { x, y } = graph.node(id);
+      return [id, { x: x - nodeWidth / 2, y: y - nodeHeight / 2 }];
     }));
-    return { nodes, edges };
-  }, [process.steps, selected?.id]);
+  }, [topology]);
+
+  const nodes = useMemo(() => process.steps.map<StepNode>((step, index) => ({
+    id: step.id,
+    type: "step",
+    position: positions.get(step.id)!,
+    data: { step, number: index + 1 },
+    width: nodeWidth,
+    height: nodeHeight,
+    selected: step.id === selected?.id,
+    ariaLabel: `Step ${index + 1}: ${step.text || "Untitled step"}. ${STEP_TYPES[step.type ?? "action"].label}${step.role ? `, ${step.role}` : ""}`,
+  })), [process.steps, positions, selected?.id]);
+  const edges = useMemo(() => connections.map<Edge>((connection) => ({
+    ...connection,
+    id: JSON.stringify([connection.source, connection.target]),
+    type: "smoothstep",
+    selectable: false,
+    markerEnd: { type: MarkerType.ArrowClosed, color: edgeColor },
+    style: { stroke: edgeColor, strokeWidth: 1.5 },
+    labelStyle: { fill: "var(--mantine-color-text)", fontWeight: 600 },
+    labelBgStyle: { fill: "var(--mantine-color-body)" },
+    labelBgPadding: [5, 3],
+    labelBgBorderRadius: 4,
+  })), [connections]);
 
   const editStep = (id: string, recipe: (draft: Step) => void) =>
     edit((draft) => {
@@ -101,9 +128,10 @@ export default function ProcessFlow({ process, edit }: { process: Process; edit:
       if (step) recipe(step);
     });
 
-  const selectStep = (id: string) => {
+  const selectStep = (id: string, reveal = false) => {
     setSelectedId(id);
     setDeletingId(undefined);
+    setRevealId(reveal ? id : undefined);
   };
 
   const connect = (source: string, target: string) => {
@@ -127,8 +155,7 @@ export default function ProcessFlow({ process, edit }: { process: Process; edit:
   const addStep = () => {
     const step = newStep("");
     edit((draft) => void draft.steps.push(step));
-    selectStep(step.id);
-    void canvas?.fitView(fitOptions);
+    selectStep(step.id, true);
     requestAnimationFrame(() => stepText.current?.focus());
   };
 
@@ -141,37 +168,30 @@ export default function ProcessFlow({ process, edit }: { process: Process; edit:
       <div className="process-flow-layout">
         <Paper withBorder className="process-flow-canvas">
           {nodes.length ? (
-            <>
-              <ReactFlow
-                nodes={nodes}
-                edges={edges}
-                nodeTypes={nodeTypes}
-                forceColorMode={colorMode}
-                fitView
-                fitViewOptions={fitOptions}
-                minZoom={0.15}
-                maxZoom={2}
-                nodesDraggable={false}
-                edgesFocusable={false}
-                deleteKeyCode={null}
-                multiSelectionKeyCode={null}
-                isValidConnection={({ source, target }) => source !== target}
-                onConnect={({ source, target }) => connect(source, target)}
-                onNodesChange={(changes) => {
-                  const next = changes.getByType("select").find((change) => change.selected);
-                  if (next) selectStep(next.id);
-                }}
-                onInit={setCanvas}
-                ariaLabelConfig={{ "node.a11yDescription.default": "Press Enter or Space to edit this step." }}
-              >
-                <Background gap={20} />
-              </ReactFlow>
-              <Group gap={4} className="process-flow-zoom" aria-label="Flow zoom">
-                <Tooltip label="Zoom in"><ActionIcon variant="default" aria-label="Zoom in" onClick={() => void canvas?.zoomIn()}><IconPlus size={16} /></ActionIcon></Tooltip>
-                <Tooltip label="Zoom out"><ActionIcon variant="default" aria-label="Zoom out" onClick={() => void canvas?.zoomOut()}><IconMinus size={16} /></ActionIcon></Tooltip>
-                <Tooltip label="Fit flow"><ActionIcon variant="default" aria-label="Fit flow" onClick={() => void canvas?.fitView(fitOptions)}><IconArrowsMaximize size={16} /></ActionIcon></Tooltip>
-              </Group>
-            </>
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              forceColorMode={colorMode}
+              fitView
+              fitViewOptions={fitOptions}
+              minZoom={0.01}
+              maxZoom={2}
+              nodesDraggable={false}
+              edgesFocusable={false}
+              deleteKeyCode={null}
+              multiSelectionKeyCode={null}
+              isValidConnection={({ source, target }) => source !== target}
+              onConnect={({ source, target }) => connect(source, target)}
+              onNodesChange={(changes) => {
+                const next = changes.getByType("select").find((change) => change.selected);
+                if (next) selectStep(next.id);
+              }}
+              ariaLabelConfig={{ "node.a11yDescription.default": "Press Enter or Space to edit this step." }}
+            >
+              <Background gap={20} />
+              <FlowControls target={nodes.find((node) => node.id === revealId)} onRevealed={() => setRevealId(undefined)} />
+            </ReactFlow>
           ) : (
             <EmptyState title="No steps yet" body="Add the first step to start mapping this process." />
           )}
@@ -179,13 +199,27 @@ export default function ProcessFlow({ process, edit }: { process: Process; edit:
         {selected && (
           <Paper component="aside" aria-label="Step editor" withBorder p="sm" className="process-flow-sidebar">
             <Stack gap="sm">
-              <NativeSelect
+              <Select
                 ref={stepPicker}
-                label="Edit step"
+                label="Jump to step"
+                placeholder="Number or step text"
                 size="xs"
+                searchable
+                autoFocus
+                data-autofocus
+                openOnFocus={false}
+                onFocus={(event) => event.currentTarget.select()}
+                selectFirstOptionOnChange
+                selectFirstOptionOnDropdownOpen
+                filter={filterSteps}
+                nothingFoundMessage="No matching steps"
+                maxDropdownHeight={180}
                 data={process.steps.map((step, index) => ({ value: step.id, label: `${index + 1}. ${step.text.trim() || "Untitled step"}` }))}
                 value={selected.id}
-                onChange={(event) => selectStep(event.currentTarget.value)}
+                onOptionSubmit={(id) => {
+                  selectStep(id, true);
+                  stepText.current?.focus();
+                }}
               />
               <Textarea
                 ref={stepText}
@@ -208,6 +242,7 @@ export default function ProcessFlow({ process, edit }: { process: Process; edit:
                   <Text size="xs">Delete this step and its connections?</Text>
                   <Group gap={6} mt={6}>
                     <Button
+                      autoFocus
                       size="xs"
                       variant="default"
                       onClick={() => {
@@ -221,8 +256,11 @@ export default function ProcessFlow({ process, edit }: { process: Process; edit:
                       size="xs"
                       color="red"
                       onClick={() => {
+                        const index = process.steps.findIndex((step) => step.id === selected.id);
+                        const neighbor = process.steps[index + 1] ?? process.steps[index - 1];
                         edit((draft) => removeProcessStep(draft, selected.id));
-                        setDeletingId(undefined);
+                        if (neighbor) selectStep(neighbor.id, true);
+                        else setDeletingId(undefined);
                         requestAnimationFrame(() => (stepPicker.current ?? addButton.current)?.focus());
                       }}
                     >

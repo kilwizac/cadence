@@ -22,13 +22,6 @@
   overflow: auto;
 }
 
-.process-flow-zoom {
-  position: absolute;
-  z-index: 6;
-  bottom: var(--mantine-spacing-xs);
-  left: var(--mantine-spacing-xs);
-}
-
 .process-flow-node {
   border-top-width: 3px;
   box-shadow: var(--mantine-shadow-xs);

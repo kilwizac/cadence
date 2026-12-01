@@ -23,7 +23,7 @@ Cadence is a local-first desktop app for turning tribal knowledge into a living 
 ### Processes, RACI & Editable Flow Diagrams
 - **Track maturity:** Move every process from `Not mapped` → `Mapped` → `Documented` → `Optimized`, assign an owner, and define Responsible, Accountable, Consulted, and Informed (RACI) roles.
 - **Capture step details:** Record step types (`Action`, `Decision`, `Handoff`, `Wait`), responsible roles, systems/tools, and estimated durations.
-- **Visual workflow editor:** Open any process as an interactive flow diagram to connect steps, branch decision outcomes, and spot handoff bottlenecks.
+- **Visual workflow editor:** Open any process as a flow diagram to connect steps and branch decision outcomes. Search **Jump to step** by number or text to center a step at readable size, or use **Fit flow** to see the whole process.
 
 ![Area panel showing processes, owner, and RACI assignments](docs/screenshots/area-panel.png)
 
