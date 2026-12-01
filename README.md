@@ -17,6 +17,7 @@ Cadence is a local-first desktop app for turning tribal knowledge into a living 
 - **Build your operational layout:** Choose from 9 area types (Shipping, Inventory, Purchasing, Sales, Engineering, Production, Quality, Maintenance, and Office), place them on an 18×18 site board, and drag lots to reorganize.
 - **Equipment grows with your work:** Each process you add populates equipment props on that area's lot, giving you an at-a-glance sense of where work is concentrated.
 - **Explore from every angle:** Pan, zoom, frame your areas or the full site grid, rotate the camera across four compass bearings, and toggle map labels on or off.
+- **Use the map without 3D:** Open the area list to select areas by keyboard or place a new one at the next available address. The list opens automatically if the 3D map cannot load.
 - **Map handoffs between areas:** Connect areas with labeled directional routes; selecting an area highlights its incoming and outgoing flows.
 
 ### Processes, RACI & Editable Flow Diagrams
@@ -30,19 +31,20 @@ Cadence is a local-first desktop app for turning tribal knowledge into a living 
 
 ### SOPs, Revisions & Exports
 - **Write or attach:** Draft SOPs in a built-in rich-text editor (with a starter template) or drag and drop existing PDFs, Word docs, spreadsheets, and images. Attached files are copied into Cadence's local library so links never break.
-- **Governance built in:** Manage `Draft` → `In review` → `Approved` status, automatic revision bumping on approval, and recurring review schedules.
+- **Revise without losing track of training:** Approval locks the title and written instructions. Record a review without changing the revision, or move the SOP to draft, edit it, and approve a new revision. Training for earlier revisions then shows as outdated.
 - **Shareable exports:** Export individual SOPs to **PDF** or **Word (`.docx`)**, or generate a complete **Operations Manual PDF** with a cover page, table of contents, processes, SOPs, and an appendix of open improvement notes.
 
 ### People Directory & SOP Training Matrix
 - Maintain a directory of team members, roles, and area memberships.
-- Track who is **Current**, **Outdated**, or **Missing** training against the latest approved revision of every SOP.
+- Track who is **Current**, **Outdated**, or **Missing** training. Select **Record** in a missing or outdated cell to confirm the person and approved revision together.
 
 ![People directory and SOP training matrix](docs/screenshots/people-training.png)
 
 ### Insights, Notes & Instant Search
 - **Insights dashboard:** See process status by area, approved SOP coverage, open notes by kind (`Improvement`, `Come back to`, `Issue`, `Question`) and age, mapped handoffs, and upcoming or overdue SOP reviews.
+- **Close documentation gaps:** Open a coverage gap to go to the exact process. Link an existing SOP or choose **Write an SOP** to start a draft already linked to that process. The gap closes when a linked SOP is approved.
 - **Follow-ups drawer:** Collects every unresolved note across the entire map in one place.
-- **Spotlight search (`⌘K`):** Jump straight to any area, process, SOP, or open note.
+- **Spotlight search (`⌘K`):** Open a matching area, process, or SOP, or find an open note and jump to its area's Notes tab.
 
 ![Insights dashboard showing documentation coverage and process status](docs/screenshots/insights.png)
 
