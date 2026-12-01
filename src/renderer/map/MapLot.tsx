@@ -10,6 +10,7 @@ import { plural } from "../model";
 import { KIND_MODELS, modelUrl } from "./assets";
 import courtyardPaint from "./courtyard.svg";
 import yardPaint from "./loading-yard.svg";
+import { lotAddress } from "./mapAreaListModel";
 import { lotCenter, type Cell } from "./mapView";
 
 const DECK = 0.15;
@@ -91,7 +92,7 @@ export function MapLot({ cell, kind, hue, name, processes, openNotes = 0, select
   const models = KIND_MODELS[kind];
   const courtyard = kind === "purchasing" || kind === "sales" || kind === "engineering" || kind === "office";
   const [heroHeight, setHeroHeight] = useState(0.7);
-  const address = String.fromCharCode(65 + cell.y) + String(cell.x + 1).padStart(2, "0");
+  const address = lotAddress(cell);
   const details = [name, address, plural(processes, "process", "processes"), plural(openNotes, "open note")].join(", ");
   return (
     <group position={[center.x, invalid ? 0.03 : 0, center.z]} onPointerDown={onPointerDown} onClick={onPointerDown && ((event) => event.stopPropagation())}>

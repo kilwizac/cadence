@@ -8,7 +8,7 @@ body { background: #eceef2; -webkit-font-smoothing: antialiased; }
 
 .spacer { flex: 1; }
 
-.app { display: grid; grid-template-rows: 52px 1fr; height: 100vh; }
+.app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 52px 1fr; height: 100vh; }
 .topbar {
   display: flex; align-items: center; gap: 12px;
   padding: 0 14px 0 88px;
@@ -48,6 +48,33 @@ body { background: #eceef2; -webkit-font-smoothing: antialiased; }
   background: radial-gradient(ellipse at 42% 28%, #f1f0e7, #e0e2d8 70%, #cbd1c7);
 }
 .canvas canvas { touch-action: none; }
+
+.map-surface {
+  --map-list-gutter: max(24px, calc((100% - 480px) / 2));
+  position: absolute; inset: 0; background: #f6f7f9;
+}
+.map-mode-control { position: absolute; bottom: 56px; left: 14px; z-index: 30; }
+.map-surface-list .map-mode-control { inset: 62px var(--map-list-gutter) auto auto; }
+.map-area-list {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  padding: 62px var(--map-list-gutter) 12px;
+}
+.map-area-list-title { align-self: flex-start; max-width: calc(100% - 120px); }
+.map-area-list-content { overflow: auto; margin: 0 -4px; padding: 12px 4px 4px; }
+.map-area-rows { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.map-area-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%;
+  padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; background: white;
+  font-size: 14px; font-weight: 600; overflow-wrap: anywhere;
+}
+.map-area-row:hover { border-color: #aeb8c9; }
+.map-area-row[aria-current="true"] { border-color: #99b6f1; background: var(--mantine-color-blue-0); }
+.map-area-row-detail { display: block; color: var(--mantine-color-dimmed); font-size: 12px; font-weight: 400; }
+.map-area-address { flex: none; color: var(--mantine-color-dimmed); font: 600 12px/1 ui-monospace, monospace; }
+.stage:has(.map-surface-list) > .hint { width: max-content; max-width: calc(100% - 48px); }
+.stage:has(.map-surface-list) > .hint .mantine-Group-root { flex-wrap: nowrap; }
+.stage:has(.map-surface-list) > .hint .mantine-Text-root { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.stage:has(.map-surface-list) > .hint button { flex: none; }
 
 .zoom-controls, .bearing-controls {
   position: absolute; bottom: 14px; display: flex; gap: 2px; align-items: center; z-index: 30;

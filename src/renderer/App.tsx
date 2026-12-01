@@ -257,7 +257,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
             <Paper className="hint" shadow="md" radius="md" px="md" py={6}>
               <Group gap="sm">
                 <Text size="sm" c="white">
-                  Click an open spot to place <b>{placement.name}</b>
+                  Choose an open spot for <b>{placement.name}</b>
                 </Text>
                 <Button size="compact-sm" variant="white" color="dark" onClick={() => setPlacement(null)}>
                   Cancel
@@ -291,7 +291,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
       <Modal opened={adding} onClose={() => setAdding(false)} title="Add an area" radius="lg" size={480}>
         <Stack gap="md">
           <Text size="sm" c="dimmed" mt={-8}>
-            Name the area, then click where it sits on the map.
+            Name the area, then choose a spot on the map or in the area list.
           </Text>
           <AreaForm
             existing={workspace.areas}

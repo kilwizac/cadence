@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Component, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import { MapControls } from "@react-three/drei";
 import { Vector3, type OrthographicCamera } from "three";
-import { ActionIcon, Paper, Tooltip } from "@mantine/core";
+import { ActionIcon, Button, Paper, Tooltip } from "@mantine/core";
 import { IconFocusCentered, IconGrid4x4, IconMinus, IconPlus, IconRotate2, IconRotateClockwise2, IconTags } from "@tabler/icons-react";
 import type { Area, AreaKind, Flow } from "../../shared/types";
 import { canPlace, openNotes } from "../model";
 import { FlowRoutes } from "./FlowRoutes";
+import { MapAreaList } from "./MapAreaList";
 import { MapLot } from "./MapLot";
 import { SiteBoard } from "./SiteBoard";
 import { cellAt, frameMap, lotCenter, MAX_ZOOM, MIN_ZOOM, viewpoint, type Cell } from "./mapView";
@@ -27,6 +28,47 @@ interface Props {
 }
 
 export function MapScene(props: Props) {
+  const [mode, setMode] = useState<"3d" | "list" | "failed">("3d");
+  return (
+    <div className={mode === "3d" ? "map-surface" : "map-surface map-surface-list"}>
+      <Button className="map-mode-control" size="compact-sm" variant="default" onClick={() => setMode(mode === "3d" ? "list" : "3d")}>
+        {mode === "3d" ? "Area list" : mode === "list" ? "Show 3D map" : "Retry 3D"}
+      </Button>
+      {mode === "3d" ? (
+        <MapErrorBoundary onError={() => setMode("failed")}>
+          <Map3D {...props} />
+        </MapErrorBoundary>
+      ) : (
+        <MapAreaList
+          areas={props.areas}
+          selectedId={props.selectedId}
+          placing={props.placement !== null}
+          unavailable={mode === "failed"}
+          onSelect={props.onSelect}
+          onPlace={props.onPlace}
+        />
+      )}
+    </div>
+  );
+}
+
+class MapErrorBoundary extends Component<{ children: ReactNode; onError(): void }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError();
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+function Map3D(props: Props) {
   const handle = useRef<MapHandle | null>(null);
   const [turn, setTurn] = useState(0);
   const [labels, setLabels] = useState(true);
