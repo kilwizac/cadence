@@ -16,7 +16,7 @@ export function AreaPanel({
   area,
   workspace,
   tab,
-  focusProcessId,
+  focusProcess,
   onTab,
   update,
   onClose,
@@ -25,7 +25,7 @@ export function AreaPanel({
   area: Area;
   workspace: Workspace;
   tab: PanelTab;
-  focusProcessId: string | null;
+  focusProcess: { id: string; request: number } | null;
   onTab: (tab: PanelTab) => void;
   update: Update;
   onClose: () => void;
@@ -129,7 +129,14 @@ export function AreaPanel({
         </Tabs.List>
         <ScrollArea className="panel-body" type="auto">
           <Tabs.Panel value="processes">
-            <ProcessesTab key={focusProcessId ?? "none"} area={area} people={workspace.people} update={update} initialOpenId={focusProcessId} />
+            <ProcessesTab
+              key={focusProcess?.request ?? 0}
+              area={area}
+              people={workspace.people}
+              update={update}
+              initialOpenId={focusProcess?.id ?? null}
+              onOpenSop={onOpenSop}
+            />
           </Tabs.Panel>
           <Tabs.Panel value="sops">
             <SopsTab area={area} update={update} onOpenSop={onOpenSop} />

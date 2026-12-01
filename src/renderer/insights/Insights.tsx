@@ -6,6 +6,7 @@ import type { Workspace } from "../../shared/types";
 import { EmptyState } from "../components/ui";
 import { PROCESS_STATUSES, plural } from "../model";
 import { Opportunities, SopReviews } from "./Actions";
+import { CoverageGaps } from "./CoverageGaps";
 import { getInsights } from "./metrics";
 import "@mantine/charts/styles.css";
 
@@ -36,10 +37,11 @@ function ChartCard({ title, description, children }: { title: string; descriptio
   );
 }
 
-export default function Insights({ workspace, onOpenSop, onOpenNotes }: {
+export default function Insights({ workspace, onOpenSop, onOpenNotes, onOpenProcess }: {
   workspace: Workspace;
   onOpenSop: (areaId: string, sopId: string) => void;
   onOpenNotes: (areaId: string) => void;
+  onOpenProcess: (areaId: string, processId: string) => void;
 }) {
   const data = getInsights(workspace);
   const withProcesses = data.areaRows.filter((area) => area.total > 0);
@@ -92,15 +94,18 @@ export default function Insights({ workspace, onOpenSop, onOpenNotes }: {
 
             <ChartCard title="Documentation coverage" description="Share of processes linked to at least one approved SOP.">
               {withProcesses.length ? (
-                <BarChart
-                  {...areaBarProps}
-                  h={Math.max(180, 56 + withProcesses.length * 28)}
-                  data={withProcesses}
-                  series={[{ name: "coverage", label: "Coverage", color: "blue.6" }]}
-                  xAxisProps={{ domain: [0, 100], ticks: [0, 25, 50, 75, 100] }}
-                  valueFormatter={(value) => percent.format(value / 100)}
-                  barChartProps={{ title: "Approved SOP coverage by area" }}
-                />
+                <>
+                  <CoverageGaps gaps={data.coverageGaps} onOpenProcess={onOpenProcess} />
+                  <BarChart
+                    {...areaBarProps}
+                    h={Math.max(180, 56 + withProcesses.length * 28)}
+                    data={withProcesses}
+                    series={[{ name: "coverage", label: "Coverage", color: "blue.6" }]}
+                    xAxisProps={{ domain: [0, 100], ticks: [0, 25, 50, 75, 100] }}
+                    valueFormatter={(value) => percent.format(value / 100)}
+                    barChartProps={{ title: "Approved SOP coverage by area" }}
+                  />
+                </>
               ) : (
                 <EmptyState title="No coverage to measure" body="Link approved SOPs to your processes to track coverage here." />
               )}

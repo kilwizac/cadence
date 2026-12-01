@@ -1,20 +1,32 @@
-import type { ProcessStatus, Workspace } from "../../shared/types";
+import type { Area, Process, ProcessStatus, Workspace } from "../../shared/types";
 import { DEFAULT_SOP_REVIEW_MONTHS, NOTE_KINDS } from "../model";
 
 const DAY = 24 * 60 * 60 * 1000;
 export const REVIEW_WINDOW_DAYS = 30;
 
+type CoverageGap = { area: Area; process: Process; reason: "no-linked-sop" | "only-unapproved-sops" };
+
 export function getInsights(workspace: Workspace, now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const reviewWindowEnd = new Date(today);
   reviewWindowEnd.setDate(today.getDate() + REVIEW_WINDOW_DAYS);
+  const coverageGaps: CoverageGap[] = [];
   const areaRows = workspace.areas.map((area) => {
     const approved = new Set(area.sops.filter((sop) => sop.status === "approved").map((sop) => sop.id));
+    const sopIds = new Set(area.sops.map((sop) => sop.id));
     const statuses: Record<ProcessStatus, number> = { unmapped: 0, mapped: 0, documented: 0, optimized: 0 };
     let covered = 0;
     for (const process of area.processes) {
       statuses[process.status]++;
-      if (process.sopIds.some((id) => approved.has(id))) covered++;
+      if (process.sopIds.some((id) => approved.has(id))) {
+        covered++;
+      } else {
+        coverageGaps.push({
+          area,
+          process,
+          reason: process.sopIds.some((id) => sopIds.has(id)) ? "only-unapproved-sops" : "no-linked-sop",
+        });
+      }
     }
     const total = area.processes.length;
     return {
@@ -80,6 +92,7 @@ export function getInsights(workspace: Workspace, now = new Date()) {
     areaRows,
     processes: areaRows.reduce((sum, area) => sum + area.total, 0),
     covered: areaRows.reduce((sum, area) => sum + area.covered, 0),
+    coverageGaps,
     handoffs,
     connected: areaRows.filter((area) => area.incoming || area.outgoing).length,
     openNotes: open.length,

@@ -26,6 +26,52 @@ test("counts processes with approved links once and summarizes valid handoffs", 
   ]);
 });
 
+test("lists coverage gaps by area and process using only links that resolve in that area", () => {
+  const production = newArea("Production", 212, "production", 0, 0);
+  const quality = newArea("Quality", 152, "quality", 2, 0);
+  const draft = newWrittenSop();
+  const review = { ...newWrittenSop(), status: "review" as const };
+  const approved = { ...newWrittenSop(), status: "approved" as const };
+  production.sops.push(draft, review);
+  quality.sops.push(approved);
+  const noLinks = newProcess("Prepare");
+  const danglingOnly = { ...newProcess("Inspect"), sopIds: ["removed", approved.id] };
+  const unapproved = { ...newProcess("Finish"), sopIds: [draft.id, "removed", review.id, draft.id] };
+  const covered = { ...newProcess("Inspect"), id: danglingOnly.id, sopIds: ["removed", approved.id, approved.id] };
+  production.processes.push(noLinks, danglingOnly, unapproved);
+  quality.processes.push(covered);
+
+  const result = getInsights({ ...emptyWorkspace(), areas: [production, quality] });
+
+  expect(result.areaRows).toMatchObject([{ coverage: 0 }, { coverage: 100 }]);
+  expect(result.coverageGaps).toEqual([
+    { area: production, process: noLinks, reason: "no-linked-sop" },
+    { area: production, process: danglingOnly, reason: "no-linked-sop" },
+    { area: production, process: unapproved, reason: "only-unapproved-sops" },
+  ]);
+  expect(result.coverageGaps).toHaveLength(result.processes - result.covered);
+  expect(getInsights({ ...emptyWorkspace(), areas: [quality] }).coverageGaps).toEqual([]);
+  expect(getInsights(emptyWorkspace()).coverageGaps).toEqual([]);
+});
+
+test("updates coverage and its gap when a linked SOP is approved", () => {
+  const area = newArea("Quality", 152, "quality", 0, 0);
+  const sop = newWrittenSop();
+  area.sops.push(sop);
+  area.processes.push({ ...newProcess("Inspect"), sopIds: [sop.id] });
+  const workspace = { ...emptyWorkspace(), areas: [area] };
+
+  const draft = getInsights(workspace);
+  expect(draft.covered).toBe(0);
+  expect(draft.coverageGaps.map(({ reason }) => reason)).toEqual(["only-unapproved-sops"]);
+
+  sop.status = "approved";
+  const approved = getInsights(workspace);
+  expect(approved.covered).toBe(1);
+  expect(approved.areaRows[0].coverage).toBe(100);
+  expect(approved.coverageGaps).toEqual([]);
+});
+
 test("groups unresolved notes by age and ranks issues before improvements", () => {
   const area = newArea("Quality", 152, "quality", 0, 0);
   const now = new Date("2026-11-22T21:00:00Z");

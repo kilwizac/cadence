@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Accordion, ActionIcon, Badge, Button, Chip, Group, MultiSelect, Paper, Select, SimpleGrid, Stack, Text, TextInput, Textarea, Tooltip } from "@mantine/core";
-import { IconArrowDown, IconArrowUp, IconSitemap, IconX } from "@tabler/icons-react";
+import { IconArrowDown, IconArrowUp, IconPencil, IconSitemap, IconX } from "@tabler/icons-react";
 import type { Area, NoteKind, Person, Process, ProcessStatus, Step } from "../../shared/types";
-import { NOTE_KINDS, PROCESS_STATUSES, findArea, labelOf, newNote, newProcess, newStep, plural, toneOf } from "../model";
+import { NOTE_KINDS, PROCESS_STATUSES, findArea, labelOf, newNote, newProcess, newStep, newWrittenSop, plural, toneOf } from "../model";
 import { OwnerPicker } from "../people/OwnerPicker";
 import { RACI_ROLES, newPerson } from "../people/model";
 import type { Update } from "../store";
@@ -11,7 +11,13 @@ import { StepFields } from "./process/StepFields";
 import { removeProcessStep } from "./process/workflow";
 import { EmptyState, confirmDelete } from "./ui";
 
-export function ProcessesTab({ area, people, update, initialOpenId }: { area: Area; people: Person[]; update: Update; initialOpenId: string | null }) {
+export function ProcessesTab({ area, people, update, initialOpenId, onOpenSop }: {
+  area: Area;
+  people: Person[];
+  update: Update;
+  initialOpenId: string | null;
+  onOpenSop: (sopId: string) => void;
+}) {
   const [name, setName] = useState("");
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
 
@@ -45,7 +51,7 @@ export function ProcessesTab({ area, people, update, initialOpenId }: { area: Ar
       ) : (
         <Accordion variant="separated" radius="md" value={openId} onChange={setOpenId} chevronPosition="left">
           {area.processes.map((process, index) => (
-            <ProcessItem key={process.id} area={area} people={people} process={process} index={index} update={update} />
+            <ProcessItem key={process.id} area={area} people={people} process={process} index={index} update={update} autoFocus={initialOpenId === process.id} onOpenSop={onOpenSop} />
           ))}
         </Accordion>
       )}
@@ -53,7 +59,15 @@ export function ProcessesTab({ area, people, update, initialOpenId }: { area: Ar
   );
 }
 
-function ProcessItem({ area, people, process, index, update }: { area: Area; people: Person[]; process: Process; index: number; update: Update }) {
+function ProcessItem({ area, people, process, index, update, autoFocus, onOpenSop }: {
+  area: Area;
+  people: Person[];
+  process: Process;
+  index: number;
+  update: Update;
+  autoFocus: boolean;
+  onOpenSop: (sopId: string) => void;
+}) {
   const [stepText, setStepText] = useState("");
   const [noteText, setNoteText] = useState("");
   const [noteKind, setNoteKind] = useState<NoteKind>("improvement");
@@ -125,9 +139,23 @@ function ProcessItem({ area, people, process, index, update }: { area: Area; peo
     setNoteText("");
   };
 
+  const writeSop = () => {
+    const sop = newWrittenSop();
+    const name = process.name.trim();
+    if (name) sop.title = `${name} SOP`;
+    update((draft) => {
+      const owner = draft.areas.find((candidate) => candidate.id === area.id);
+      const target = owner?.processes.find((candidate) => candidate.id === process.id);
+      if (!owner || !target) return;
+      owner.sops.push(sop);
+      target.sopIds.push(sop.id);
+    });
+    onOpenSop(sop.id);
+  };
+
   return (
     <Accordion.Item value={process.id}>
-      <Accordion.Control>
+      <Accordion.Control autoFocus={autoFocus}>
         <Group justify="space-between" wrap="nowrap" gap="xs">
           <Stack gap={0} style={{ minWidth: 0 }}>
             <Text fw={600} truncate>
@@ -245,23 +273,29 @@ function ProcessItem({ area, people, process, index, update }: { area: Area; peo
           </Stack>
 
           <Stack gap={6}>
-            <Text size="xs" fw={700} tt="uppercase" c="dimmed">
-              SOPs
-            </Text>
+            <Group justify="space-between">
+              <Text size="xs" fw={700} tt="uppercase" c="dimmed">SOPs</Text>
+              <Button type="button" size="xs" variant="light" leftSection={<IconPencil size={15} />} onClick={writeSop}>
+                Write an SOP
+              </Button>
+            </Group>
             {area.sops.length === 0 ? (
               <Text size="xs" c="dimmed">
-                Write or attach SOPs in the SOPs tab, then link them here.
+                No SOPs in this area yet. To attach a file, use the SOPs tab.
               </Text>
             ) : (
-              <Chip.Group multiple value={process.sopIds} onChange={(ids) => edit((p) => void (p.sopIds = ids))}>
-                <Group gap={6}>
-                  {area.sops.map((sop) => (
-                    <Chip key={sop.id} value={sop.id} size="xs">
-                      {sop.title || "Untitled SOP"}
-                    </Chip>
-                  ))}
-                </Group>
-              </Chip.Group>
+              <>
+                <Text size="xs" c="dimmed">Link existing SOPs</Text>
+                <Chip.Group multiple value={process.sopIds} onChange={(ids) => edit((p) => void (p.sopIds = ids))}>
+                  <Group gap={6}>
+                    {area.sops.map((sop) => (
+                      <Chip key={sop.id} value={sop.id} size="xs">
+                        {sop.title || "Untitled SOP"}
+                      </Chip>
+                    ))}
+                  </Group>
+                </Chip.Group>
+              </>
             )}
           </Stack>
 

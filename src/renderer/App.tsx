@@ -68,7 +68,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
   const [view, setView] = useState<View>("map");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<PanelTab>("processes");
-  const [focusProcessId, setFocusProcessId] = useState<string | null>(null);
+  const [focusProcess, setFocusProcess] = useState<{ id: string; request: number } | null>(null);
   const [placement, setPlacement] = useState<Placement | null>(null);
   const [adding, setAdding] = useState(false);
   const [editingCompany, setEditingCompany] = useState(false);
@@ -103,11 +103,15 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
 
   const select = useCallback((id: string | null, nextTab: PanelTab = "processes", processId: string | null = null) => {
     if (id) setView("map");
-    if (id !== selectedId) setOpenSopId(null);
+    if (id !== selectedId || processId) setOpenSopId(null);
     setSelectedId(id);
-    setFocusProcessId(processId);
+    setFocusProcess((previous) => processId ? { id: processId, request: (previous?.request ?? 0) + 1 } : null);
     if (id && (id !== selectedId || nextTab !== "processes" || processId)) setTab(nextTab);
   }, [selectedId]);
+
+  const openAreaProcess = useCallback((areaId: string, processId: string) => {
+    select(areaId, "processes", processId);
+  }, [select]);
 
   const openAreaSop = useCallback((areaId: string, sopId: string) => {
     select(areaId, "sops");
@@ -134,7 +138,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
         label: process.name || "Untitled process",
         description: [area.name, ...process.steps.map((step) => step.text)].join(" · "),
         leftSection: <IconListCheck size={18} />,
-        onClick: () => select(area.id, "processes", process.id),
+        onClick: () => openAreaProcess(area.id, process.id),
       })),
     );
     const sops = workspace.areas.flatMap((area) =>
@@ -163,7 +167,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
       { group: "SOPs", actions: sops },
       { group: "Open notes", actions: notes },
     ].filter((group) => group.actions.length > 0);
-  }, [workspace, select, openAreaSop]);
+  }, [workspace, select, openAreaProcess, openAreaSop]);
 
   return (
     <div className="app">
@@ -223,7 +227,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
       {view === "insights" && (
         <main className="main">
           <Suspense fallback={<Center style={{ flex: 1 }}><Loader aria-label="Loading insights" /></Center>}>
-            <Insights workspace={workspace} onOpenSop={openAreaSop} onOpenNotes={(areaId) => select(areaId, "notes")} />
+            <Insights workspace={workspace} onOpenSop={openAreaSop} onOpenNotes={(areaId) => select(areaId, "notes")} onOpenProcess={openAreaProcess} />
           </Suspense>
         </main>
       )}
@@ -271,7 +275,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
             area={selected}
             workspace={workspace}
             tab={tab}
-            focusProcessId={focusProcessId}
+            focusProcess={focusProcess}
             onTab={setTab}
             update={update}
             onClose={() => select(null)}
