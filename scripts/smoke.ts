@@ -23,6 +23,7 @@ await Bun.build({
 
 const electron = Bun.spawn([
   join(root, "node_modules/.bin/electron"),
+  ...(process.argv.includes("--software-gl") ? ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []),
   join(temp, "smoke-driver.js"),
   userData, screenshot, workspace.name,
 ], {

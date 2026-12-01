@@ -23,6 +23,11 @@ jobs:
       - run: bun run typecheck
       - run: bun run test
       - run: bun run build
+      - name: Exercise the built desktop app
+        run: |
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+          xvfb-run -a bun scripts/smoke.ts --software-gl
 
   release:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'

@@ -157,7 +157,7 @@ async function run() {
   workflow.steps = [...Array.from({ length: 23 }, (_, index) => newStep(`Inspect pallet ${index + 1}`)), lastStep];
   const secondArea = newArea("Packing", 215, firstArea.kind, firstArea.x < 2 ? firstArea.x + 2 : firstArea.x - 2, firstArea.y);
   const targetText = "Audit shipment labels";
-  const firstNote = newNote("issue", targetText);
+  const firstNote = { ...newNote("issue", targetText), dueDate: "2000-01-01" };
   const secondNote = newNote("issue", targetText);
   firstArea.notes.push(
     ...Array.from({ length: 24 }, (_, index) => newNote("question", `Check staging lane ${index + 1}`)),
@@ -198,6 +198,11 @@ async function run() {
     }, area, targetText, scrolled));
 
   await click("button.map-mode-control", "Area list");
+  await click(".map-view-controls button", "Approved SOP coverage");
+  await waitFor("coverage for an uncovered process and an empty area", () => evaluate(() => {
+    const badges = Array.from(document.querySelectorAll(".map-area-row .map-coverage-badge"), (badge) => badge.textContent);
+    return badges.length === 2 && badges[0] === "0/1 covered" && badges[1] === "No processes";
+  }));
   await click("button.map-area-row", areaName);
   await click('aside [role="tab"]', "Notes");
   const showResolved = async () => {
@@ -233,6 +238,19 @@ async function run() {
   for (let repeat = 0; repeat < 2; repeat++) {
     await showResolved();
     await click("header button", "Follow-ups");
+    if (repeat === 0) {
+      await waitFor("the follow-up due filter", () => evaluate(() => {
+        const filter = document.querySelector<HTMLSelectElement>(".followups select");
+        if (!filter) return false;
+        filter.value = "overdue";
+        filter.dispatchEvent(new Event("change", { bubbles: true }));
+        return true;
+      }));
+      await waitFor("only the overdue duplicate to remain", () => evaluate((area, text) => {
+        const matches = document.querySelectorAll(".followups .followup button");
+        return matches.length === 1 && matches[0].textContent?.includes(area) && matches[0].firstElementChild?.textContent === text;
+      }, areaName, targetText));
+    }
     await click(".followups .followup button", targetText, areaName);
     await expectNote("Follow-ups on the same note again", areaName, true);
   }
