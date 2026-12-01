@@ -4,6 +4,7 @@ import { basename, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 import type { BackupPreview } from "../src/shared/backup";
+import { trainingRegisterCsv } from "../src/shared/trainingRegister";
 import type { Attachment, Sop, Workspace } from "../src/shared/types";
 import { attachmentsDir, dailyBackup, previewBackup, restoreBackup, saveBackup, validAttachmentName, workspacePath } from "./backup";
 import { resolveBundlePath } from "./bundle-path";
@@ -128,6 +129,19 @@ ipcMain.handle("export:sop", (event, sop: Sop, area: string, format: "pdf" | "do
   exportSop(BrowserWindow.fromWebContents(event.sender), sop, area, format),
 );
 ipcMain.handle("export:manual", (event, workspace: Workspace) => exportManual(BrowserWindow.fromWebContents(event.sender), workspace));
+ipcMain.handle("export:training-register", async (event, rows: unknown) => {
+  const window = BrowserWindow.fromWebContents(event.sender);
+  if (!window || event.senderFrame !== event.sender.mainFrame) throw new Error("Open the training matrix in Cadence to export it.");
+  const csv = trainingRegisterCsv(rows);
+  const path = await chooseSavePath(window, "Export SOP training register", "SOP training register", "csv", "CSV files");
+  if (!path) return false;
+  try {
+    await fs.writeFile(path, csv, { encoding: "utf8", mode: 0o600 });
+  } catch {
+    throw new Error("Cadence couldn't write the training register.");
+  }
+  return true;
+});
 ipcMain.handle("backup:save", async (event, workspace: Workspace) => {
   const window = BrowserWindow.fromWebContents(event.sender);
   const name = safeFileName(workspace.name, "Workspace");

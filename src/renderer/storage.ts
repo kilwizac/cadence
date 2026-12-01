@@ -30,6 +30,7 @@ export const storage: OpsApi = window.ops ?? {
   },
   exportSop: () => Promise.reject(new Error("SOP exports are only available in the desktop app.")),
   exportManual: () => Promise.reject(new Error("Manual exports are only available in the desktop app.")),
+  exportTrainingRegister: () => Promise.reject(new Error("Training register exports are only available in the desktop app.")),
   backupWorkspace: () => Promise.reject(new Error("Workspace backups are only available in the desktop app.")),
   async pickBackup() {
     return null;

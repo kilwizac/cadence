@@ -14,6 +14,7 @@ const api: OpsApi = {
   revealDataFolder: () => ipcRenderer.invoke("data:reveal"),
   exportSop: (sop, area, format) => ipcRenderer.invoke("export:sop", sop, area, format),
   exportManual: (workspace) => ipcRenderer.invoke("export:manual", workspace),
+  exportTrainingRegister: (rows) => ipcRenderer.invoke("export:training-register", rows),
   backupWorkspace: (workspace) => ipcRenderer.invoke("backup:save", workspace),
   pickBackup: () => ipcRenderer.invoke("backup:pick"),
   cancelBackup: (selectionId) => ipcRenderer.invoke("backup:cancel", selectionId),

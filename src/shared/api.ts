@@ -1,4 +1,5 @@
 import type { BackupPreview } from "./backup";
+import type { TrainingRegisterRow } from "./trainingRegister";
 import type { Attachment, Sop, Workspace } from "./types";
 
 export interface OpsApi {
@@ -14,6 +15,7 @@ export interface OpsApi {
   revealDataFolder(): Promise<string>;
   exportSop(sop: Sop, area: string, format: "pdf" | "docx"): Promise<boolean>;
   exportManual(workspace: Workspace): Promise<boolean>;
+  exportTrainingRegister(rows: TrainingRegisterRow[]): Promise<boolean>;
   backupWorkspace(workspace: Workspace): Promise<boolean>;
   pickBackup(): Promise<BackupPreview | null>;
   cancelBackup(selectionId: string): Promise<void>;

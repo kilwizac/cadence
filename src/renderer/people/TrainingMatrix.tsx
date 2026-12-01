@@ -1,17 +1,20 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Button, Group, Modal, Paper, Select, Stack, Table, Text, Title } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
+import { IconDownload } from "@tabler/icons-react";
 import type { Area, Person } from "../../shared/types";
 import { EmptyState } from "../components/ui";
 import { SOP_STATUSES, labelOf, plural } from "../model";
+import { hasDesktopFiles, storage } from "../storage";
 import type { Update } from "../store";
 import { TrainingBadge } from "./TrainingBadge";
 import { trainingStatus } from "./model";
-import { canRecordTrainingGap, findTrainingGap, recordTrainingGap, type TrainingGap } from "./trainingMatrixModel";
+import { canRecordTrainingGap, findTrainingGap, getTrainingMatrix, recordTrainingGap, trainingRegisterRows, type TrainingGap, type TrainingScope } from "./trainingMatrixModel";
 
 const rowHeader = { position: "sticky", insetInlineStart: 0, background: "var(--mantine-color-body)", zIndex: 1 } as const;
 const wrapLabel = { overflowWrap: "anywhere" } as const;
 
-export type TrainingScope = { personId: string | null; areaId: string | null };
+export type { TrainingScope } from "./trainingMatrixModel";
 
 export function TrainingMatrix({ people, areas, update, scope, onScope, titleRef }: {
   people: Person[];
@@ -22,21 +25,15 @@ export function TrainingMatrix({ people, areas, update, scope, onScope, titleRef
   titleRef: RefObject<HTMLHeadingElement | null>;
 }) {
   const [gap, setGap] = useState<TrainingGap | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const exportDescription = useId();
   const personFilter = useRef<HTMLInputElement>(null);
   const areaFilter = useRef<HTMLInputElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const origin = useRef<{ button: HTMLButtonElement; cell: HTMLTableCellElement | null } | null>(null);
-  const documentedAreas = areas.filter((area) => area.sops.length > 0);
-  const person = people.find(({ id }) => id === scope.personId);
-  const area = documentedAreas.find(({ id }) => id === scope.areaId);
-  const visiblePeople = person ? [person] : people;
-  const sops = (area ? [area] : documentedAreas).flatMap((area) => area.sops.map((sop) => ({
-    area,
-    sop,
-    key: `${area.id}:${sop.id}`,
-    title: sop.title || "Untitled SOP",
-    areaName: area.name || "Untitled area",
-  })));
+  const matrix = getTrainingMatrix(people, areas, scope);
+  const { documentedAreas, person, area, visiblePeople, sops, approvedSops } = matrix;
+  const canExport = visiblePeople.length > 0 && approvedSops.length > 0;
   const target = gap && findTrainingGap({ people, areas }, gap);
 
   useLayoutEffect(() => {
@@ -56,12 +53,45 @@ export function TrainingMatrix({ people, areas, update, scope, onScope, titleRef
     close();
   };
 
+  const exportCsv = async () => {
+    if (!canExport || exporting) return;
+    setExporting(true);
+    try {
+      if (await storage.exportTrainingRegister(trainingRegisterRows(matrix))) {
+        notifications.show({ color: "green", role: "status", message: "Training register exported.", withCloseButton: false });
+      }
+    } catch {
+      notifications.show({
+        color: "red",
+        title: "Couldn't export the training register",
+        message: "Try again and choose a writable location.",
+        closeButtonProps: { "aria-label": "Dismiss export error" },
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <Stack gap="sm">
-      <Stack gap={4}>
-        <Title ref={titleRef} tabIndex={-1} order={2} size="h3">SOP training matrix</Title>
-        <Text c="dimmed" size="sm">Training is current when it matches the latest approved revision. Select Record on a missing or outdated cell to confirm training.</Text>
-      </Stack>
+      <Group align="flex-start" justify="space-between" gap="sm">
+        <Stack gap={4} style={{ flex: "1 1 28rem" }}>
+          <Title ref={titleRef} tabIndex={-1} order={2} size="h3">SOP training matrix</Title>
+          <Text c="dimmed" size="sm">Training is current when it matches the latest approved revision. Select Record on a missing or outdated cell to confirm training.</Text>
+          {hasDesktopFiles && (
+            <Text id={exportDescription} c="dimmed" size="xs">
+              {canExport ? "CSV export includes only approved SOPs for the current filters." : "CSV export requires at least one person and one approved SOP in the current filters."}
+            </Text>
+          )}
+        </Stack>
+        {hasDesktopFiles && (
+          <Button type="button" variant="default" leftSection={<IconDownload size={16} aria-hidden="true" />}
+            aria-haspopup="dialog" aria-describedby={exportDescription} aria-disabled={exporting || undefined}
+            aria-busy={exporting || undefined} data-disabled={exporting || undefined} disabled={!canExport} onClick={exportCsv}>
+            Export CSV
+          </Button>
+        )}
+      </Group>
       {people.length > 0 && documentedAreas.length > 0 && (
         <Group align="flex-end" gap="sm" role="group" aria-label="Training filters">
           <Select ref={personFilter} label="Person" placeholder="All people" w={220} searchable clearable
@@ -97,12 +127,12 @@ export function TrainingMatrix({ people, areas, update, scope, onScope, titleRef
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th scope="col" miw={160} style={rowHeader}>Person</Table.Th>
-                  {sops.map(({ sop, key, title, areaName }) => (
+                  {sops.map(({ sop, key, title, areaName, approved }) => (
                     <Table.Th key={key} scope="col" miw={196}>
                       <Text size="sm" fw={600} maw={168} lineClamp={2} title={title} style={wrapLabel}>{title}</Text>
                       <Text size="xs" c="dimmed" maw={168} truncate title={areaName}>{areaName}</Text>
                       <Text size="xs" c="dimmed">
-                        {sop.status === "approved" && sop.revision > 0 ? `Rev ${sop.revision}` : (
+                        {approved ? `Rev ${sop.revision}` : (
                           `${sop.status === "approved" ? "Not approved" : labelOf(SOP_STATUSES, sop.status)}${sop.revision > 0 ? ` · Last rev ${sop.revision}` : ""}`
                         )}
                       </Text>
