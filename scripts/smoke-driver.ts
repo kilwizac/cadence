@@ -3,7 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { app, type BrowserWindow, type NativeImage } from "electron";
-import { newArea, newNote } from "../src/renderer/model";
+import { newArea, newNote, newStep } from "../src/renderer/model";
 import type { Workspace } from "../src/shared/types";
 
 const [userData, screenshot, companyName] = process.argv.slice(-3);
@@ -151,6 +151,10 @@ async function run() {
   const fixture = await readWorkspace();
   const firstArea = fixture.areas.find((area) => area.name === areaName);
   assert(firstArea);
+  const workflow = firstArea.processes.find((process) => process.name === processName);
+  assert(workflow);
+  const lastStep = newStep("Archive the signed receipt");
+  workflow.steps = [...Array.from({ length: 23 }, (_, index) => newStep(`Inspect pallet ${index + 1}`)), lastStep];
   const secondArea = newArea("Packing", 215, firstArea.kind, firstArea.x < 2 ? firstArea.x + 2 : firstArea.x - 2, firstArea.y);
   const targetText = "Audit shipment labels";
   const firstNote = newNote("issue", targetText);
@@ -249,6 +253,36 @@ async function run() {
       saved.areas.find((area) => area.id === firstArea.id)?.notes.some((note) => note.id === firstNote.id) &&
       await evaluate(() => document.querySelector("aside")?.textContent?.includes("Nothing open"));
   });
+
+  await click("button.map-area-row", areaName);
+  await click("aside .mantine-Accordion-control", processName);
+  await click("aside button", "Open flow");
+  await click('input[placeholder="Number or step text"]', "");
+  await waitFor("Fit followed immediately by a jump to the last step", () => evaluate((id) => {
+    const fit = document.querySelector<HTMLButtonElement>('button[aria-label="Fit flow"]');
+    const option = document.querySelector<HTMLElement>(`[role="listbox"] [role="option"][value="${id}"]`);
+    if (!fit || fit.disabled || !option) return false;
+    fit.click();
+    option.click();
+    return true;
+  }, lastStep.id));
+  await waitFor("the last step's editor to receive focus", () => evaluate((text) =>
+    document.activeElement instanceof HTMLTextAreaElement && document.activeElement.value === text, lastStep.text));
+  await contents.insertText(" checked");
+  await waitFor("the edit on the last step to save", async () => {
+    const saved = await readWorkspace();
+    return saved.areas.find((area) => area.id === firstArea.id)?.processes
+      .find((process) => process.id === workflow.id)?.steps.find((step) => step.id === lastStep.id)?.text.includes("checked");
+  });
+  assert(await evaluate((id) => {
+    const frame = document.querySelector(".react-flow")?.getBoundingClientRect();
+    const element = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`);
+    if (!frame || !element) return false;
+    const node = element.getBoundingClientRect();
+    return Math.abs(node.width - element.offsetWidth) < 1 &&
+      Math.abs(node.x + node.width / 2 - frame.x - frame.width / 2) < 2 &&
+      Math.abs(node.y + node.height / 2 - frame.y - frame.height / 2) < 2;
+  }, lastStep.id), "An older Fit must not move the viewport away from the step being edited");
 }
 
 run().then(() => app.exit(0), (error) => {

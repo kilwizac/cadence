@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActionIcon, Badge, Button, Group, Paper, Select, Stack, Text, Textarea, Tooltip, useComputedColorScheme, type OptionsFilter } from "@mantine/core";
 import { IconArrowsMaximize, IconMinus, IconPlus, IconTrash } from "@tabler/icons-react";
 import { Graph, layout } from "@dagrejs/dagre";
-import { Background, Handle, MarkerType, Panel, Position, ReactFlow, useReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
+import { Background, Handle, MarkerType, Panel, Position, ReactFlow, getViewportForBounds, useReactFlow, useViewportStore, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { Process, Step } from "../../../shared/types";
 import { newStep } from "../../model";
@@ -17,7 +17,7 @@ type StepNode = Node<{ step: Step; number: number }, "step">;
 const nodeWidth = 224;
 const nodeHeight = 102;
 const edgeColor = "var(--mantine-color-dimmed)";
-const fitOptions = { padding: 16, maxZoom: 1 };
+const minZoom = 0.01;
 
 const filterSteps: OptionsFilter = ({ options, search }) => {
   const term = search.trim().toLowerCase();
@@ -25,20 +25,36 @@ const filterSteps: OptionsFilter = ({ options, search }) => {
   return options.filter((option) => "label" in option && (number ? option.label.startsWith(number) : option.label.toLowerCase().includes(term)));
 };
 
-function FlowControls({ target, onRevealed }: { target?: StepNode; onRevealed: () => void }) {
-  const { viewportInitialized, setCenter, zoomIn, zoomOut, fitView } = useReactFlow();
-  useEffect(() => {
-    if (!target || !viewportInitialized) return;
-    void setCenter(target.position.x + nodeWidth / 2, target.position.y + nodeHeight / 2, { zoom: 1 });
-    onRevealed();
-  }, [target, viewportInitialized, setCenter, onRevealed]);
+function FlowControls({ target, onClearTarget }: { target?: StepNode; onClearTarget: () => void }) {
+  const { viewportInitialized, getNodes, getNodesBounds, setViewport, setCenter, zoomIn, zoomOut } = useReactFlow<StepNode>();
+  const width = useViewportStore((state) => state.width);
+  const height = useViewportStore((state) => state.height);
+  const ready = viewportInitialized && width > 0 && height > 0;
+  const framed = useRef(false);
+  const fit = useCallback(() => {
+    if (ready) void setViewport(getViewportForBounds(getNodesBounds(getNodes()), width, height, minZoom, 1, 16));
+  }, [ready, getNodes, getNodesBounds, setViewport, width, height]);
+
+  useLayoutEffect(() => {
+    if (!ready) return;
+    if (target) {
+      void setCenter(target.position.x + nodeWidth / 2, target.position.y + nodeHeight / 2, { zoom: 1 });
+      onClearTarget();
+    } else if (!framed.current) {
+      fit();
+    }
+    framed.current = true;
+  }, [ready, target, fit, setCenter, onClearTarget]);
 
   return (
     <Panel position="bottom-left">
       <Group gap={4} aria-label="Flow zoom">
         <Tooltip label="Zoom in"><ActionIcon variant="default" aria-label="Zoom in" onClick={() => void zoomIn()}><IconPlus size={16} /></ActionIcon></Tooltip>
         <Tooltip label="Zoom out"><ActionIcon variant="default" aria-label="Zoom out" onClick={() => void zoomOut()}><IconMinus size={16} /></ActionIcon></Tooltip>
-        <Tooltip label="Fit flow"><ActionIcon variant="default" aria-label="Fit flow" onClick={() => void fitView(fitOptions)}><IconArrowsMaximize size={16} /></ActionIcon></Tooltip>
+        <Tooltip label="Fit flow"><ActionIcon variant="default" aria-label="Fit flow" disabled={!ready} onClick={() => {
+          onClearTarget();
+          fit();
+        }}><IconArrowsMaximize size={16} /></ActionIcon></Tooltip>
       </Group>
     </Panel>
   );
@@ -173,9 +189,7 @@ export default function ProcessFlow({ process, edit }: { process: Process; edit:
               edges={edges}
               nodeTypes={nodeTypes}
               forceColorMode={colorMode}
-              fitView
-              fitViewOptions={fitOptions}
-              minZoom={0.01}
+              minZoom={minZoom}
               maxZoom={2}
               nodesDraggable={false}
               edgesFocusable={false}
@@ -190,7 +204,7 @@ export default function ProcessFlow({ process, edit }: { process: Process; edit:
               ariaLabelConfig={{ "node.a11yDescription.default": "Press Enter or Space to edit this step." }}
             >
               <Background gap={20} />
-              <FlowControls target={nodes.find((node) => node.id === revealId)} onRevealed={() => setRevealId(undefined)} />
+              <FlowControls target={nodes.find((node) => node.id === revealId)} onClearTarget={() => setRevealId(undefined)} />
             </ReactFlow>
           ) : (
             <EmptyState title="No steps yet" body="Add the first step to start mapping this process." />
