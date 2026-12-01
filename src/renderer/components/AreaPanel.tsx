@@ -64,7 +64,10 @@ export function AreaPanel({
             aria-label="Area name"
             value={area.name}
             placeholder="Untitled area"
-            onChange={(event) => edit((a) => void (a.name = event.currentTarget.value))}
+            onChange={(event) => {
+              const name = event.currentTarget.value;
+              edit((a) => void (a.name = name));
+            }}
             style={{ flex: 1 }}
           />
           <Tooltip label="Delete area">
@@ -86,7 +89,10 @@ export function AreaPanel({
           minRows={1}
           maxRows={4}
           value={area.description}
-          onChange={(event) => edit((a) => void (a.description = event.currentTarget.value))}
+          onChange={(event) => {
+            const description = event.currentTarget.value;
+            edit((a) => void (a.description = description));
+          }}
         />
         <Group justify="space-between" gap="xs">
           <HuePicker value={area.hue} hues={HUES} onChange={(hue) => edit((a) => void (a.hue = hue))} />

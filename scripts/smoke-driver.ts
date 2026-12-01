@@ -34,6 +34,11 @@ async function run() {
   });
   const evaluate = <T, Args extends unknown[]>(fn: (...args: Args) => T, ...args: Args) =>
     contents.executeJavaScript(`(${fn.toString()})(...${JSON.stringify(args)})`) as Promise<T>;
+  const clickAt = (point: { x: number; y: number }) => {
+    contents.sendInputEvent({ type: "mouseMove", ...point });
+    contents.sendInputEvent({ type: "mouseDown", button: "left", clickCount: 1, ...point });
+    contents.sendInputEvent({ type: "mouseUp", button: "left", clickCount: 1, ...point });
+  };
   const readWorkspace = async () => JSON.parse(await readFile(join(userData, "workspace.json"), "utf8")) as Workspace;
   const submit = async (description: string, selector: string, value: string) => {
     await waitFor(description, () => evaluate((selector, text) => {
@@ -81,17 +86,33 @@ async function run() {
     const { x, y, width, height } = canvas.getBoundingClientRect();
     return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
   }));
-  contents.sendInputEvent({ type: "mouseMove", ...point });
-  contents.sendInputEvent({ type: "mouseDown", button: "left", clickCount: 1, ...point });
-  contents.sendInputEvent({ type: "mouseUp", button: "left", clickCount: 1, ...point });
+  clickAt(point);
 
-  await waitFor("the area on the map", () => evaluate((name) => {
+  await waitFor("the new area's panel", () => evaluate(() => {
+    const close = document.querySelector<HTMLButtonElement>('button[aria-label="Close panel"]');
+    if (!close) return false;
+    close.click();
+    return true;
+  }));
+  const labelPoint = await waitFor("the area label on the map", () => evaluate((name) => {
     const label = Array.from(document.querySelectorAll<HTMLButtonElement>(".map-label"))
       .find((button) => button.querySelector(".map-label-name")?.textContent === name);
-    if (!label) return false;
-    label.click();
-    return true;
+    if (!label || document.querySelector("aside")) return false;
+    const bounds = label.getBoundingClientRect();
+    const x = Math.round(bounds.x + bounds.width / 2), y = Math.round(bounds.y + bounds.height / 2);
+    return label.contains(document.elementFromPoint(x, y)) && { x, y };
   }, areaName));
+  clickAt(labelPoint);
+  await waitFor("the area description after clicking its label", () => evaluate(() => {
+    const field = document.querySelector<HTMLTextAreaElement>('aside textarea[aria-label="Area description"]');
+    field?.focus();
+    return Boolean(field && document.activeElement === field);
+  }));
+  await contents.insertText("Incoming ");
+  await contents.insertText("deliveries");
+  await waitFor("successive area edits on disk", async () =>
+    (await readWorkspace()).areas.some((area) => area.name === areaName && area.description === "Incoming deliveries"),
+  );
 
   await submit("the process form", 'input[aria-label="New process name"]', processName);
   await submit("the process note form", 'input[aria-label="New note"]', noteText);

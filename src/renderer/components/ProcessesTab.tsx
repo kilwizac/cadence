@@ -149,7 +149,10 @@ function ProcessItem({ area, people, process, index, update }: { area: Area; peo
       </Accordion.Control>
       <Accordion.Panel>
         <Stack gap="md">
-          <TextInput label="Name" value={process.name} onChange={(event) => edit((p) => void (p.name = event.currentTarget.value))} />
+          <TextInput label="Name" value={process.name} onChange={(event) => {
+            const name = event.currentTarget.value;
+            edit((p) => void (p.name = name));
+          }} />
           <Group grow>
             <Select
               label="Status"
@@ -165,7 +168,10 @@ function ProcessItem({ area, people, process, index, update }: { area: Area; peo
             autosize
             minRows={2}
             value={process.description}
-            onChange={(event) => edit((p) => void (p.description = event.currentTarget.value))}
+            onChange={(event) => {
+              const description = event.currentTarget.value;
+              edit((p) => void (p.description = description));
+            }}
           />
 
           <Stack gap={6}>

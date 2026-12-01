@@ -127,7 +127,11 @@ export function MapLot({ cell, kind, hue, name, processes, openNotes = 0, select
           </span>
         ) : (
           <button type="button" className={`map-label${selected ? " selected" : ""}`} style={{ "--lot-accent": `hsl(${hue} 58% 48%)` } as CSSProperties}
-            onClick={onSelect} disabled={!onSelect} aria-label={details} title={details} aria-expanded={Boolean(selected)}>
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelect?.();
+            }} disabled={!onSelect} aria-label={details} title={details} aria-expanded={Boolean(selected)}>
             <span className="map-label-name">{name}</span>
             {processes > 0 && <span className="map-label-count">{processes}</span>}
             {openNotes > 0 && <span className="map-label-badge"><IconFlag3 size={10} stroke={2} />{openNotes}</span>}
