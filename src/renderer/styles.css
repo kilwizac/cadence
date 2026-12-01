@@ -154,7 +154,7 @@ body { background: #eceef2; -webkit-font-smoothing: antialiased; }
 .sop-editor .mantine-RichTextEditor-content { min-height: 50vh; max-height: 62vh; overflow-y: auto; }
 .sop-editor .ProseMirror { min-height: 48vh; }
 
-.followups { position: absolute; top: 14px; right: 14px; bottom: 62px; width: 350px; display: flex; flex-direction: column; overflow: hidden; }
+.followups { position: absolute; top: 14px; right: 14px; bottom: 62px; width: min(360px, calc(100% - 28px)); display: flex; flex-direction: column; overflow: hidden; }
 .followups-header { border-bottom: 1px solid var(--border); }
 .followup { padding: 6px; border-radius: 8px; }
 .followup:hover { background: var(--mantine-color-gray-0); }

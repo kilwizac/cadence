@@ -81,6 +81,11 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
   const [adding, setAdding] = useState(false);
   const [editingCompany, setEditingCompany] = useState(false);
   const [showFollowUps, setShowFollowUps] = useState(false);
+  const followUpsTrigger = useRef<HTMLButtonElement>(null);
+  const closeFollowUps = useCallback(() => {
+    setShowFollowUps(false);
+    followUpsTrigger.current?.focus();
+  }, []);
   const [openSopId, setOpenSopId] = useState<string | null>(null);
 
   const selected = workspace.areas.find((area) => area.id === selectedId) ?? null;
@@ -103,14 +108,15 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || view !== "map" || adding || editingCompany || openSop) return;
+      if (event.key !== "Escape" || event.defaultPrevented || view !== "map" || adding || editingCompany || openSop) return;
       if (event.composedPath().some((target) => target instanceof HTMLElement && target.getAttribute("role") === "dialog")) return;
-      if (placement) setPlacement(null);
+      if (showFollowUps) closeFollowUps();
+      else if (placement) setPlacement(null);
       else setSelectedId(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [view, adding, editingCompany, openSop, placement]);
+  }, [view, adding, editingCompany, openSop, placement, showFollowUps, closeFollowUps]);
 
   const select = useCallback((id: string | null, nextTab: PanelTab = "processes", processId: string | null = null) => {
     if (id) setView("map");
@@ -213,7 +219,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
           className="view-switcher"
           data={[{ value: "map", label: "Map" }, { value: "people", label: "People" }, { value: "insights", label: "Insights" }]}
           value={view}
-          onChange={(value) => setView(value as View)}
+          onChange={(value) => { setShowFollowUps(false); setView(value as View); }}
         />
         <UnstyledButton className="search-trigger" aria-haspopup="dialog" aria-keyshortcuts={usesCommandKey ? "Meta+K" : "Control+K"} onClick={() => spotlight.open()}>
           <IconSearch size={15} />
@@ -225,6 +231,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
           {SAVE_LABEL[saveState]}
         </Text>
         <Button
+          ref={followUpsTrigger}
           variant={view === "map" && showFollowUps ? "light" : "default"}
           leftSection={<IconFlag size={16} />}
           rightSection={totals.open > 0 ? <Badge size="sm" color="orange" variant="filled" circle={totals.open < 10}>{totals.open}</Badge> : null}
@@ -232,7 +239,8 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
             setShowFollowUps(view !== "map" || !showFollowUps);
             setView("map");
           }}
-          aria-pressed={view === "map" && showFollowUps}
+          aria-expanded={view === "map" && showFollowUps}
+          aria-controls={showFollowUps ? "follow-ups" : undefined}
         >
           Follow-ups
         </Button>
@@ -289,7 +297,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
             </Paper>
           )}
 
-          {showFollowUps && <FollowUps workspace={workspace} update={update} onClose={() => setShowFollowUps(false)} onOpenNote={openAreaNote} />}
+          {showFollowUps && <FollowUps workspace={workspace} update={update} onClose={closeFollowUps} onOpenNote={openAreaNote} />}
         </div>
 
         {selected && (
