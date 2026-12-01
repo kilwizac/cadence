@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { ActionIcon, Badge, Button, Checkbox, Group, Paper, SegmentedControl, Select, Stack, Text, Textarea } from "@mantine/core";
-import { IconX } from "@tabler/icons-react";
-import type { Area, NoteKind } from "../../shared/types";
+import { useLayoutEffect, useRef, useState } from "react";
+import { ActionIcon, Badge, Checkbox, Group, Modal, Paper, SegmentedControl, Stack, Text, Tooltip } from "@mantine/core";
+import { IconPencil, IconX } from "@tabler/icons-react";
+import type { Area } from "../../shared/types";
 import { NOTE_KINDS, findArea, labelOf, newNote, shortDate, toneOf } from "../model";
 import type { Update } from "../store";
+import { NoteForm } from "./NoteForm";
 import { EmptyState, confirmDelete } from "./ui";
 
 export type NoteFocus = { id: string };
@@ -15,9 +16,8 @@ export function NotesTab({ area, update, focusNote, onNoteFocusHandled }: {
   focusNote: NoteFocus | null;
   onNoteFocusHandled: () => void;
 }) {
-  const [kind, setKind] = useState<NoteKind>("improvement");
-  const [text, setText] = useState("");
-  const [processId, setProcessId] = useState<string>("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = area.notes.find((note) => note.id === editingId);
   const [filter, setFilter] = useState<NoteFilter>("open");
   const target = focusNote && area.notes.find((note) => note.id === focusNote.id);
   const targetFilter = target ? (target.resolved ? "resolved" : "open") : null;
@@ -35,14 +35,6 @@ export function NotesTab({ area, update, focusNote, onNoteFocusHandled }: {
     onNoteFocusHandled();
   }, [focusNote, targetFilter, onNoteFocusHandled]);
 
-  const add = (event?: FormEvent) => {
-    event?.preventDefault();
-    if (!text.trim()) return;
-    const note = newNote(kind, text.trim(), processId || undefined);
-    update((draft) => void findArea(draft, area.id).notes.unshift(note));
-    setText("");
-  };
-
   const editNote = (id: string, recipe: (notes: Area["notes"], index: number) => void) =>
     update((draft) => {
       const notes = findArea(draft, area.id).notes;
@@ -57,34 +49,11 @@ export function NotesTab({ area, update, focusNote, onNoteFocusHandled }: {
   return (
     <Stack gap="md" p="md">
       <Paper withBorder radius="md" p="sm" bg="var(--mantine-color-gray-0)">
-        <form onSubmit={add}>
-          <Stack gap="xs">
-            <SegmentedControl size="xs" value={kind} onChange={(value) => setKind(value as NoteKind)} data={NOTE_KINDS} />
-            <Textarea
-              autosize
-              minRows={2}
-              value={text}
-              aria-label="Note"
-              placeholder="What could be better, or what do you need to come back to?"
-              onChange={(event) => setText(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) add();
-              }}
-            />
-            <Group gap="xs" wrap="nowrap">
-              <Select
-                style={{ flex: 1 }}
-                aria-label="Related process"
-                data={[{ value: "", label: "Whole area" }, ...area.processes.map((p) => ({ value: p.id, label: p.name || "Untitled process" }))]}
-                value={processId}
-                onChange={(value) => setProcessId(value ?? "")}
-              />
-              <Button type="submit" disabled={!text.trim()}>
-                Add note
-              </Button>
-            </Group>
-          </Stack>
-        </form>
+        <NoteForm area={area} onSave={({ kind, text, processId }) => {
+          const note = newNote(kind, text, processId);
+          update((draft) => void findArea(draft, area.id).notes.unshift(note));
+          setFilter("open");
+        }} />
       </Paper>
 
       <SegmentedControl
@@ -137,6 +106,11 @@ export function NotesTab({ area, update, focusNote, onNoteFocusHandled }: {
                   {note.text}
                 </Text>
               </Stack>
+              <Tooltip label="Edit note">
+                <ActionIcon variant="subtle" color="gray" aria-label="Edit note" onClick={() => setEditingId(note.id)}>
+                  <IconPencil size={15} />
+                </ActionIcon>
+              </Tooltip>
               <ActionIcon variant="subtle" color="gray" aria-label="Delete note" onClick={() => confirmDelete(
                 "Delete this note?",
                 note.text,
@@ -147,6 +121,14 @@ export function NotesTab({ area, update, focusNote, onNoteFocusHandled }: {
             </Group>
           </Paper>
         ))
+      )}
+      {editing && (
+        <Modal opened onClose={() => setEditingId(null)} title="Edit note" size={460} radius="lg">
+          <NoteForm area={area} note={editing} onCancel={() => setEditingId(null)} onSave={(fields) => {
+            editNote(editing.id, (notes, i) => void Object.assign(notes[i], fields));
+            setEditingId(null);
+          }} />
+        </Modal>
       )}
     </Stack>
   );
