@@ -154,7 +154,7 @@ export function AreaPanel({
             <SopsTab area={area} update={update} onOpenSop={onOpenSop} />
           </Tabs.Panel>
           <Tabs.Panel value="notes">
-            <NotesTab area={area} update={update} focusNote={focusNote} onNoteFocusHandled={onNoteFocusHandled} />
+            <NotesTab area={area} people={workspace.people} update={update} focusNote={focusNote} onNoteFocusHandled={onNoteFocusHandled} />
           </Tabs.Panel>
           <Tabs.Panel value="connections">
             <ConnectionsTab area={area} workspace={workspace} update={update} trace={trace} onTraceMode={onTraceMode} onOpenArea={onOpenFlowArea} />

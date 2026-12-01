@@ -83,6 +83,8 @@ export interface Note {
   kind: NoteKind;
   text: string;
   processId?: string;
+  assigneeId: string | null;
+  dueDate: string | null;
   resolved: boolean;
   createdAt: string;
 }

@@ -1,23 +1,27 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ActionIcon, Badge, Checkbox, Group, Modal, Paper, SegmentedControl, Stack, Text, Tooltip } from "@mantine/core";
 import { IconPencil, IconX } from "@tabler/icons-react";
-import type { Area } from "../../shared/types";
+import type { Area, Person } from "../../shared/types";
 import { NOTE_KINDS, findArea, labelOf, newNote, shortDate, toneOf } from "../model";
 import type { Update } from "../store";
 import { NoteForm } from "./NoteForm";
+import { NoteSchedule, useToday } from "./NoteSchedule";
 import { EmptyState, confirmDelete } from "./ui";
 
 export type NoteFocus = { id: string };
 type NoteFilter = "open" | "resolved";
 
-export function NotesTab({ area, update, focusNote, onNoteFocusHandled }: {
+export function NotesTab({ area, people, update, focusNote, onNoteFocusHandled }: {
   area: Area;
+  people: Person[];
   update: Update;
   focusNote: NoteFocus | null;
   onNoteFocusHandled: () => void;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const editing = area.notes.find((note) => note.id === editingId);
+  const today = useToday();
+  const names = new Map(people.map((person) => [person.id, person.name]));
   const [filter, setFilter] = useState<NoteFilter>("open");
   const target = focusNote && area.notes.find((note) => note.id === focusNote.id);
   const targetFilter = target ? (target.resolved ? "resolved" : "open") : null;
@@ -49,8 +53,8 @@ export function NotesTab({ area, update, focusNote, onNoteFocusHandled }: {
   return (
     <Stack gap="md" p="md">
       <Paper withBorder radius="md" p="sm" bg="var(--mantine-color-gray-0)">
-        <NoteForm area={area} onSave={({ kind, text, processId }) => {
-          const note = newNote(kind, text, processId);
+        <NoteForm area={area} people={people} onSave={({ kind, text, processId, assigneeId, dueDate }) => {
+          const note = { ...newNote(kind, text, processId), assigneeId, dueDate };
           update((draft) => void findArea(draft, area.id).notes.unshift(note));
           setFilter("open");
         }} />
@@ -105,6 +109,7 @@ export function NotesTab({ area, update, focusNote, onNoteFocusHandled }: {
                 <Text size="sm" td={note.resolved ? "line-through" : undefined} c={note.resolved ? "dimmed" : undefined} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
                   {note.text}
                 </Text>
+                <NoteSchedule note={note} assignee={names.get(note.assigneeId ?? "")} today={today} />
               </Stack>
               <Tooltip label="Edit note">
                 <ActionIcon variant="subtle" color="gray" aria-label="Edit note" onClick={() => setEditingId(note.id)}>
@@ -124,7 +129,7 @@ export function NotesTab({ area, update, focusNote, onNoteFocusHandled }: {
       )}
       {editing && (
         <Modal opened onClose={() => setEditingId(null)} title="Edit note" size={460} radius="lg">
-          <NoteForm area={area} note={editing} onCancel={() => setEditingId(null)} onSave={(fields) => {
+          <NoteForm area={area} people={people} note={editing} onCancel={() => setEditingId(null)} onSave={(fields) => {
             editNote(editing.id, (notes, i) => void Object.assign(notes[i], fields));
             setEditingId(null);
           }} />

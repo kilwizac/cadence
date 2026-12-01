@@ -25,7 +25,7 @@ const sop = z.looseObject({
 });
 const note = z.looseObject({
   id, kind: z.enum(["improvement", "revisit", "issue", "question"]), text,
-  processId: text.optional(), resolved: z.boolean(), createdAt: text,
+  processId: text.optional(), assigneeId: id.nullish(), dueDate: z.iso.date().nullish(), resolved: z.boolean(), createdAt: text,
 });
 const area = z.looseObject({
   id, name: text, description: text, hue: z.number(), x: z.number(), y: z.number(),

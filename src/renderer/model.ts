@@ -1,5 +1,5 @@
 import { marked } from "marked";
-import type { Area, AreaKind, Attachment, NoteKind, Process, ProcessStatus, Sop, SopStatus, Step, Workspace } from "../shared/types";
+import type { Area, AreaKind, Attachment, Note, NoteKind, Process, ProcessStatus, Sop, SopStatus, Step, Workspace } from "../shared/types";
 import { emptyRaci, newPerson } from "./people/model";
 
 export const GRID_SIZE = 18;
@@ -111,6 +111,10 @@ export function migrate(raw: unknown): Workspace {
     area.processes ??= [];
     area.sops ??= [];
     area.notes ??= [];
+    for (const note of area.notes) {
+      note.assigneeId ??= null;
+      note.dueDate ??= null;
+    }
     for (const process of area.processes) {
       process.raci ??= emptyRaci();
       process.steps ??= [];
@@ -203,11 +207,13 @@ export const newFileSop = (attachment: Attachment): Sop => ({
   reviewEveryMonths: DEFAULT_SOP_REVIEW_MONTHS,
 });
 
-export const newNote = (kind: NoteKind, text: string, processId?: string) => ({
+export const newNote = (kind: NoteKind, text: string, processId?: string): Note => ({
   id: uid(),
   kind,
   text,
   processId,
+  assigneeId: null,
+  dueDate: null,
   resolved: false,
   createdAt: now(),
 });

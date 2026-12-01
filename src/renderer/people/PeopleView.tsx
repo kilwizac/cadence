@@ -15,7 +15,7 @@ export function PeopleView({ workspace, update }: { workspace: Workspace; update
   const people = [...workspace.people].sort((a, b) => a.name.localeCompare(b.name));
 
   const remove = (person: Person) =>
-    confirmDelete(`Delete ${person.name}?`, "Their process ownership, RACI assignments and SOP training records will be removed.", () =>
+    confirmDelete(`Delete ${person.name}?`, "Their process ownership, RACI assignments and SOP training records will be removed. Their follow-ups will become unassigned.", () =>
       update((draft) => {
         draft.people = draft.people.filter(({ id }) => id !== person.id);
         for (const area of draft.areas) {
@@ -24,6 +24,7 @@ export function PeopleView({ workspace, update }: { workspace: Workspace; update
             for (const { value } of RACI_ROLES) process.raci[value] = process.raci[value].filter((id) => id !== person.id);
           }
           for (const sop of area.sops) delete sop.training[person.id];
+          for (const note of area.notes) if (note.assigneeId === person.id) note.assigneeId = null;
         }
       }),
     );
