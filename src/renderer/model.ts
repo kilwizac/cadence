@@ -236,6 +236,12 @@ export function setSopText(sop: Sop, field: "title" | "content", value: string) 
   touch(sop);
 }
 
+export function replaceSopAttachment(sop: Sop, previousName: string | undefined, attachment: Attachment) {
+  if (sop.kind !== "file" || sop.status === "approved" || sop.attachment?.storedName !== previousName) return;
+  sop.attachment = attachment;
+  touch(sop);
+}
+
 export function setSopStatus(sop: Sop, status: SopStatus) {
   if (sop.status === status) return;
   touch(sop);

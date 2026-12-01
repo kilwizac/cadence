@@ -5,6 +5,7 @@ export interface OpsApi {
   loadWorkspace(): Promise<unknown>;
   saveWorkspace(workspace: Workspace): Promise<void>;
   pickAttachment(): Promise<Attachment | null>;
+  discardPickedAttachment(storedName: string): Promise<void>;
   importAttachment(sourcePath: string): Promise<Attachment>;
   pathForFile(file: File): string;
   openAttachment(storedName: string): Promise<string>;

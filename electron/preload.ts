@@ -5,6 +5,7 @@ const api: OpsApi = {
   loadWorkspace: () => ipcRenderer.invoke("workspace:load"),
   saveWorkspace: (workspace) => ipcRenderer.invoke("workspace:save", workspace),
   pickAttachment: () => ipcRenderer.invoke("attachment:pick"),
+  discardPickedAttachment: (storedName) => ipcRenderer.invoke("attachment:discard-pick", storedName),
   importAttachment: (sourcePath) => ipcRenderer.invoke("attachment:import", sourcePath),
   pathForFile: (file) => webUtils.getPathForFile(file),
   openAttachment: (storedName) => ipcRenderer.invoke("attachment:open", storedName),

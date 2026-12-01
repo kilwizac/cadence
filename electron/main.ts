@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell, type OpenDialogOptions, type WebContents } from "electron";
-import { promises as fs } from "node:fs";
+import { constants, promises as fs } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
@@ -27,6 +27,7 @@ let pendingData = 0;
 let dailyBackupPending = false;
 let lastBackupDay = "";
 const attachmentDeletes = new Set<string>();
+const unsavedPicks = new Set<string>();
 const selectedBackups = new WeakMap<WebContents, { path: string; identity: string; selectionId: string }>();
 
 function withData<T>(operation: () => Promise<T>): Promise<T> {
@@ -64,12 +65,14 @@ ipcMain.handle("workspace:save", async (_event, workspace: Workspace) => {
     await fs.mkdir(root, { recursive: true });
     await fs.writeFile(`${target}.tmp`, JSON.stringify(workspace, null, 2));
     await fs.rename(`${target}.tmp`, target);
-    if (attachmentDeletes.size) {
+    if (attachmentDeletes.size || unsavedPicks.size) {
       const used = new Set(workspace.areas.flatMap((area) => area.sops.map((sop) => sop.attachment?.storedName)));
+      for (const name of unsavedPicks) if (used.has(name)) unsavedPicks.delete(name);
       for (const name of attachmentDeletes) {
         if (used.has(name)) continue;
         await fs.rm(attachmentPath(name), { force: true });
         attachmentDeletes.delete(name);
+        unsavedPicks.delete(name);
       }
     }
   });
@@ -83,7 +86,7 @@ async function importAttachment(source: string): Promise<Attachment> {
   const id = randomUUID();
   const candidate = `${id}${extname(source)}`;
   const storedName = validAttachmentName(candidate) ? candidate : id;
-  await fs.copyFile(source, attachmentPath(storedName));
+  await fs.copyFile(source, attachmentPath(storedName), constants.COPYFILE_EXCL);
   return { storedName, originalName: basename(source), size: stats.size };
 }
 
@@ -100,8 +103,18 @@ ipcMain.handle("attachment:pick", async (event) => {
   const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
   const source = result.filePaths[0];
   if (result.canceled || !source) return null;
-  return withData(() => importAttachment(source));
+  return withData(async () => {
+    const attachment = await importAttachment(source);
+    unsavedPicks.add(attachment.storedName);
+    return attachment;
+  });
 });
+
+ipcMain.handle("attachment:discard-pick", (_event, storedName: string) => withData(async () => {
+  if (!unsavedPicks.has(storedName)) return;
+  await fs.rm(attachmentPath(storedName), { force: true });
+  unsavedPicks.delete(storedName);
+}));
 
 ipcMain.handle("attachment:import", (_event, source: string) => withData(() => importAttachment(source)));
 ipcMain.handle("attachment:open", (_event, storedName: string) => shell.openPath(attachmentPath(storedName)));
@@ -157,6 +170,7 @@ ipcMain.handle("backup:restore", (event, current: Workspace, selectionId: string
       throw error;
     });
     attachmentDeletes.clear();
+    unsavedPicks.clear();
     return workspace;
   });
 });
