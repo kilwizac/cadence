@@ -1,3 +1,4 @@
+import type { BackupPreview } from "./backup";
 import type { Attachment, Sop, Workspace } from "./types";
 
 export interface OpsApi {
@@ -13,6 +14,7 @@ export interface OpsApi {
   exportSop(sop: Sop, area: string, format: "pdf" | "docx"): Promise<boolean>;
   exportManual(workspace: Workspace): Promise<boolean>;
   backupWorkspace(workspace: Workspace): Promise<boolean>;
-  pickBackup(): Promise<string | null>;
-  restoreBackup(workspace: Workspace): Promise<Workspace>;
+  pickBackup(): Promise<BackupPreview | null>;
+  cancelBackup(selectionId: string): Promise<void>;
+  restoreBackup(workspace: Workspace, selectionId: string): Promise<Workspace>;
 }

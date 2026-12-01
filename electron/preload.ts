@@ -15,7 +15,8 @@ const api: OpsApi = {
   exportManual: (workspace) => ipcRenderer.invoke("export:manual", workspace),
   backupWorkspace: (workspace) => ipcRenderer.invoke("backup:save", workspace),
   pickBackup: () => ipcRenderer.invoke("backup:pick"),
-  restoreBackup: (workspace) => ipcRenderer.invoke("backup:restore", workspace),
+  cancelBackup: (selectionId) => ipcRenderer.invoke("backup:cancel", selectionId),
+  restoreBackup: (workspace, selectionId) => ipcRenderer.invoke("backup:restore", workspace, selectionId),
 };
 
 contextBridge.exposeInMainWorld("ops", api);

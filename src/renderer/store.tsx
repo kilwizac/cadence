@@ -13,7 +13,7 @@ interface WorkspaceContext {
   saveState: SaveState;
   workspaceSession: number;
   update: Update;
-  restoreBackup(): Promise<boolean>;
+  restoreBackup(selectionId: string): Promise<boolean>;
 }
 
 const Context = createContext<WorkspaceContext | null>(null);
@@ -86,12 +86,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setWorkspace((current) => (current ? produce(current, recipe) : current));
   }, []);
 
-  const restoreBackup = async () => {
+  const restoreBackup = async (selectionId: string) => {
     if (!workspace || restoreLock.current) return false;
     restoreLock.current = true;
     setRestoring(true);
     try {
-      const replacement = await storage.restoreBackup(workspace);
+      const replacement = await storage.restoreBackup(workspace, selectionId);
       saved.current = replacement;
       setWorkspace(replacement);
       setWorkspaceSession((session) => session + 1);

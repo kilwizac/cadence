@@ -33,5 +33,6 @@ export const storage: OpsApi = window.ops ?? {
   async pickBackup() {
     return null;
   },
+  async cancelBackup() {},
   restoreBackup: () => Promise.reject(new Error("Restoring backups is only available in the desktop app.")),
 };

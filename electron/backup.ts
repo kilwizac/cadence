@@ -1,11 +1,13 @@
-import { randomUUID } from "node:crypto";
-import { createWriteStream, promises as fs } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { close, createWriteStream, fstat, open, promises as fs } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { promisify } from "node:util";
 import { crc32 } from "node:zlib";
-import { openPromise, type Entry } from "yauzl";
+import { fromFdPromise, type Entry, type ZipFile as Archive } from "yauzl";
 import { ZipFile } from "yazl";
+import { summarizeWorkspace } from "../src/shared/backup";
 import type { Workspace } from "../src/shared/types";
 import { readBackupWorkspace } from "./backup-workspace";
 
@@ -60,9 +62,29 @@ export async function saveBackup(root: string, target: string, workspace: Worksp
   await writeBackup(root, target, Buffer.from(JSON.stringify(workspace, null, 2)));
 }
 
-async function extractBackup(source: string, stage: string) {
-  const zip = await openPromise(source, { autoClose: false, strictFileNames: true });
+async function archiveStamp(fd: number) {
+  const { dev, ino, size, ctimeNs, mtimeNs } = await promisify(fstat)(fd, { bigint: true });
+  return [dev, ino, size, ctimeNs, mtimeNs].join(":");
+}
+
+async function* readEntry(zip: Archive, entry: Entry): AsyncGenerator<Buffer> {
+  let checksum = 0;
+  let size = 0;
+  for await (const chunk of await zip.openReadStreamPromise(entry)) {
+    checksum = crc32(chunk, checksum);
+    size += chunk.length;
+    if (size > entry.uncompressedSize) throw new Error("The backup contains a damaged file.");
+    yield chunk;
+  }
+  if (size !== entry.uncompressedSize || checksum !== entry.crc32) throw new Error("The backup contains a damaged file.");
+}
+
+async function readArchive(source: string, stage?: string, expectedIdentity?: string) {
+  const fd = await promisify(open)(source, "r");
+  let zip: Archive | undefined;
   try {
+    const stamp = await archiveStamp(fd);
+    zip = await fromFdPromise(fd, { autoClose: false, strictFileNames: true });
     if (zip.entryCount > maxEntries) throw new Error("The backup contains too many files.");
     const files = new Map<string, Entry>();
     const attachments = new Set<string>();
@@ -84,24 +106,17 @@ async function extractBackup(source: string, stage: string) {
       files.set(key, entry);
       size += entry.uncompressedSize;
     }
-    if (!files.has(workspaceFile)) throw new Error("The backup doesn't contain workspace.json.");
-    const disk = await fs.statfs(stage);
-    if (size + maxWorkspaceSize > disk.bavail * disk.bsize) throw new Error("Free some disk space before restoring this backup.");
-
-    await fs.mkdir(attachmentsDir(stage));
-    for (const entry of files.values()) {
-      const stream = await zip.openReadStreamPromise(entry);
-      await pipeline(stream, async function* (chunks) {
-        let checksum = 0;
-        for await (const chunk of chunks) {
-          checksum = crc32(chunk, checksum);
-          yield chunk;
-        }
-        if (checksum !== entry.crc32) throw new Error("The backup contains a damaged file.");
-      }, createWriteStream(join(stage, entry.fileName), { flags: "wx", mode: 0o600 }));
-    }
-
-    const workspace = readBackupWorkspace(await fs.readFile(workspacePath(stage), "utf8"));
+    const metadata = files.get(workspaceFile);
+    if (!metadata) throw new Error("The backup doesn't contain workspace.json.");
+    const chunks: Buffer[] = [];
+    for await (const chunk of readEntry(zip, metadata)) chunks.push(chunk);
+    const json = Buffer.concat(chunks);
+    const hash = createHash("sha256").update(stamp).update(json);
+    for (const entry of files.values()) hash.update(JSON.stringify([entry.fileName, entry.uncompressedSize, entry.crc32]));
+    const identity = hash.digest("hex");
+    const changed = "The backup has changed. Choose it again to review it before restoring.";
+    if (expectedIdentity !== undefined && expectedIdentity !== identity) throw new Error(changed);
+    const workspace = readBackupWorkspace(json.toString("utf8"));
     for (const area of workspace.areas) {
       for (const sop of area.sops) {
         if (sop.attachment && !attachments.has(sop.attachment.storedName)) {
@@ -109,19 +124,35 @@ async function extractBackup(source: string, stage: string) {
         }
       }
     }
-    await fs.writeFile(workspacePath(stage), JSON.stringify(workspace, null, 2));
-    return workspace;
+    if (stage) {
+      const disk = await fs.statfs(stage);
+      if (size + maxWorkspaceSize > disk.bavail * disk.bsize) throw new Error("Free some disk space before restoring this backup.");
+      await fs.mkdir(attachmentsDir(stage));
+      for (const entry of files.values()) {
+        if (entry === metadata) continue;
+        await pipeline(readEntry(zip, entry), createWriteStream(join(stage, entry.fileName), { flags: "wx", mode: 0o600 }));
+      }
+      await fs.writeFile(workspacePath(stage), JSON.stringify(workspace, null, 2), { flag: "wx", mode: 0o600 });
+    }
+    if (await archiveStamp(fd) !== stamp) throw new Error(changed);
+    return { workspace, identity, attachmentCount: attachments.size };
   } finally {
-    if (zip.isOpen) zip.close();
+    if (zip) zip.close();
+    else await promisify(close)(fd);
   }
 }
 
-export async function restoreBackup(root: string, source: string, current: Workspace) {
+export async function previewBackup(source: string) {
+  const { workspace, identity, attachmentCount } = await readArchive(source);
+  return { workspace: summarizeWorkspace(workspace), identity, attachmentCount };
+}
+
+export async function restoreBackup(root: string, source: string, current: Workspace, expectedIdentity?: string) {
   await fs.mkdir(root, { recursive: true });
   const stage = await fs.mkdtemp(join(root, ".cadence-restore-"));
   let keepStage = false;
   try {
-    const workspace = await extractBackup(source, stage);
+    const { workspace } = await readArchive(source, stage, expectedIdentity);
     const backups = join(root, "backups");
     await fs.mkdir(backups, { recursive: true, mode: 0o700 });
     const safety = join(backups, `before-restore-${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID().slice(0, 8)}.cadence`);

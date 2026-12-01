@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { createWriteStream } from "node:fs";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { emptyWorkspace, newArea, newFileSop, newWrittenSop } from "../src/renderer/model";
+import { pipeline } from "node:stream/promises";
+import { ZipFile } from "yazl";
+import { emptyWorkspace, newArea, newFileSop, newProcess, newWrittenSop } from "../src/renderer/model";
 import type { Workspace } from "../src/shared/types";
-import { attachmentsDir, dailyBackup, restoreBackup, saveBackup, workspacePath } from "./backup";
+import { attachmentsDir, dailyBackup, previewBackup, restoreBackup, saveBackup, workspacePath } from "./backup";
 
 let root: string;
 
@@ -14,6 +17,74 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await rm(root, { recursive: true, force: true });
+});
+
+test("previews the migrated workspace and counts archived files without writing any data", async () => {
+  const receiving = newArea("Receiving", 28, "shipping", 0, 0);
+  const dispatch = newArea("Dispatch", 46, "shipping", 2, 0);
+  const legacyProcess = { ...newProcess("Inspect freight"), owner: "Robin Vale" };
+  receiving.processes.push(legacyProcess);
+  dispatch.processes.push(newProcess("Pack order"));
+  dispatch.sops.push(newWrittenSop(), newFileSop({ storedName: "labels.txt", originalName: "Labels.txt", size: 6 }));
+  const archive = join(root, "snapshot.cadence");
+  await mkdir(attachmentsDir(root));
+  await writeFile(join(attachmentsDir(root), "labels.txt"), "Labels");
+  await writeFile(join(attachmentsDir(root), "extra.txt"), "Unlinked");
+  await saveBackup(root, archive, { version: 1, name: "Juniper Dispatch", areas: [receiving, dispatch], flows: [] } as unknown as Workspace);
+  await rm(attachmentsDir(root), { recursive: true });
+  const preview = await previewBackup(archive);
+  expect(preview.workspace).toEqual({ name: "Juniper Dispatch", areas: 2, processes: 2, sops: 2, people: 1 });
+  expect(preview.attachmentCount).toBe(2);
+  expect(await readdir(root)).toEqual(["snapshot.cadence"]);
+});
+
+test.each([
+  ["{", "invalid workspace JSON"],
+  [JSON.stringify({ ...emptyWorkspace(), version: 99 }), "supported Cadence workspace"],
+  [JSON.stringify({ ...emptyWorkspace(), areas: [null] }), "supported Cadence workspace"],
+])("refuses invalid workspace metadata (%s) during selection", async (json, message) => {
+  const archive = join(root, "invalid.cadence");
+  const zip = new ZipFile();
+  const written = pipeline(zip.outputStream, createWriteStream(archive));
+  zip.addBuffer(Buffer.from(json), "workspace.json");
+  zip.end();
+  await written;
+  await expect(previewBackup(archive)).rejects.toThrow(message);
+  expect(await readdir(root)).toEqual(["invalid.cadence"]);
+});
+
+test("declines a changed archive with the same name and counts, even if only its attachments changed", async () => {
+  const current = emptyWorkspace();
+  const archive = join(root, "snapshot.cadence");
+  await mkdir(attachmentsDir(root));
+  const file = join(attachmentsDir(root), "manifest.txt");
+  await writeFile(file, "Morning run");
+  await saveBackup(root, archive, current);
+  const { identity } = await previewBackup(archive);
+  await writeFile(file, "Evening run");
+  await saveBackup(root, archive, current);
+
+  await expect(restoreBackup(root, archive, current, identity)).rejects.toThrow("Choose it again");
+  expect(await readFile(file, "utf8")).toBe("Evening run");
+  expect((await readdir(root)).sort()).toEqual(["attachments", "snapshot.cadence"]);
+});
+
+test("leaves attachment payloads for full validation on confirm", async () => {
+  const current = emptyWorkspace();
+  const archive = join(root, "damaged.cadence");
+  await mkdir(attachmentsDir(root));
+  const payload = "Juniper dispatch manifest";
+  await writeFile(join(attachmentsDir(root), "manifest.txt"), payload);
+  await saveBackup(root, archive, current);
+  const bytes = await readFile(archive);
+  const start = bytes.indexOf(payload);
+  expect(start).toBeGreaterThan(0);
+  bytes[start] ^= 1;
+  await writeFile(archive, bytes);
+  const { identity } = await previewBackup(archive);
+  await expect(restoreBackup(root, archive, current, identity)).rejects.toThrow("damaged file");
+  expect(await readFile(join(attachmentsDir(root), "manifest.txt"), "utf8")).toBe(payload);
+  expect((await readdir(root)).sort()).toEqual(["attachments", "damaged.cadence"]);
 });
 
 test("replaces the workspace and all attachment files, keeping the latest edits in a safety copy", async () => {

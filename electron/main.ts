@@ -3,8 +3,9 @@ import { promises as fs } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
+import type { BackupPreview } from "../src/shared/backup";
 import type { Attachment, Sop, Workspace } from "../src/shared/types";
-import { attachmentsDir, dailyBackup, restoreBackup, saveBackup, validAttachmentName, workspacePath } from "./backup";
+import { attachmentsDir, dailyBackup, previewBackup, restoreBackup, saveBackup, validAttachmentName, workspacePath } from "./backup";
 import { resolveBundlePath } from "./bundle-path";
 import { chooseSavePath, safeFileName } from "./dialogs";
 import { exportManual, exportSop } from "./export";
@@ -26,7 +27,7 @@ let pendingData = 0;
 let dailyBackupPending = false;
 let lastBackupDay = "";
 const attachmentDeletes = new Set<string>();
-const selectedBackups = new WeakMap<WebContents, string>();
+const selectedBackups = new WeakMap<WebContents, { path: string; identity: string; selectionId: string }>();
 
 function withData<T>(operation: () => Promise<T>): Promise<T> {
   pendingData++;
@@ -122,7 +123,7 @@ ipcMain.handle("backup:save", async (event, workspace: Workspace) => {
   await withData(() => saveBackup(dataRoot(), path, workspace));
   return true;
 });
-ipcMain.handle("backup:pick", async (event) => {
+ipcMain.handle("backup:pick", async (event): Promise<BackupPreview | null> => {
   selectedBackups.delete(event.sender);
   const options: OpenDialogOptions = {
     title: "Choose a Cadence backup",
@@ -133,15 +134,28 @@ ipcMain.handle("backup:pick", async (event) => {
   const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
   const path = result.filePaths[0];
   if (result.canceled || !path) return null;
-  selectedBackups.set(event.sender, path);
-  return basename(path);
+  try {
+    const { identity, workspace, attachmentCount } = await previewBackup(path);
+    const selectionId = randomUUID();
+    selectedBackups.set(event.sender, { path, identity, selectionId });
+    return { selectionId, fileName: basename(path), workspace, attachmentCount };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).path) throw new Error("Cadence couldn't read the selected backup.");
+    throw error;
+  }
 });
-ipcMain.handle("backup:restore", (event, current: Workspace) => {
-  const path = selectedBackups.get(event.sender);
+ipcMain.handle("backup:cancel", (event, selectionId: string) => {
+  if (selectedBackups.get(event.sender)?.selectionId === selectionId) selectedBackups.delete(event.sender);
+});
+ipcMain.handle("backup:restore", (event, current: Workspace, selectionId: string) => {
+  const selection = selectedBackups.get(event.sender);
+  if (!selection || selection.selectionId !== selectionId) throw new Error("Choose a backup to restore.");
   selectedBackups.delete(event.sender);
-  if (!path) throw new Error("Choose a backup to restore.");
   return withData(async () => {
-    const workspace = await restoreBackup(dataRoot(), path, current);
+    const workspace = await restoreBackup(dataRoot(), selection.path, current, selection.identity).catch((error: unknown) => {
+      if ((error as NodeJS.ErrnoException).path) throw new Error("Cadence couldn't access the backup or the workspace files.");
+      throw error;
+    });
     attachmentDeletes.clear();
     return workspace;
   });
