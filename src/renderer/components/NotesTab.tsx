@@ -4,7 +4,7 @@ import { IconX } from "@tabler/icons-react";
 import type { Area, NoteKind } from "../../shared/types";
 import { NOTE_KINDS, findArea, labelOf, newNote, shortDate, toneOf } from "../model";
 import type { Update } from "../store";
-import { EmptyState } from "./ui";
+import { EmptyState, confirmDelete } from "./ui";
 
 export function NotesTab({ area, update }: { area: Area; update: Update }) {
   const [kind, setKind] = useState<NoteKind>("improvement");
@@ -103,7 +103,11 @@ export function NotesTab({ area, update }: { area: Area; update: Update }) {
                   {note.text}
                 </Text>
               </Stack>
-              <ActionIcon variant="subtle" color="gray" aria-label="Delete note" onClick={() => editNote(note.id, (notes, i) => void notes.splice(i, 1))}>
+              <ActionIcon variant="subtle" color="gray" aria-label="Delete note" onClick={() => confirmDelete(
+                "Delete this note?",
+                note.text,
+                () => editNote(note.id, (notes, i) => void notes.splice(i, 1)),
+              )}>
                 <IconX size={15} />
               </ActionIcon>
             </Group>
