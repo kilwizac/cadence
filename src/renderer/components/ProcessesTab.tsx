@@ -2,13 +2,13 @@ import { useState, type FormEvent } from "react";
 import { Accordion, ActionIcon, Badge, Button, Chip, Group, MultiSelect, Paper, Select, SimpleGrid, Stack, Text, TextInput, Textarea, Tooltip } from "@mantine/core";
 import { IconArrowDown, IconArrowUp, IconPencil, IconSitemap, IconX } from "@tabler/icons-react";
 import type { Area, NoteKind, Person, Process, ProcessStatus, Step } from "../../shared/types";
+import { removeProcessStep } from "../../shared/workflow";
 import { NOTE_KINDS, PROCESS_STATUSES, findArea, labelOf, newNote, newProcess, newStep, newWrittenSop, plural, toneOf } from "../model";
 import { OwnerPicker } from "../people/OwnerPicker";
 import { RACI_ROLES, newPerson } from "../people/model";
 import type { Update } from "../store";
 import { ProcessFlowModal } from "./process/ProcessFlowModal";
 import { StepFields } from "./process/StepFields";
-import { removeProcessStep } from "./process/workflow";
 import { EmptyState, confirmDelete } from "./ui";
 
 export function ProcessesTab({ area, people, update, initialOpenId, onOpenSop }: {

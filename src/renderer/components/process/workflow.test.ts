@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Step } from "../../../shared/types";
+import { removeProcessStep, workflowEdges } from "../../../shared/workflow";
 import { emptyWorkspace, migrate, newArea, newProcess } from "../../model";
-import { removeProcessStep, workflowEdges } from "./workflow";
 
 describe("process workflow", () => {
   test("backfills version 2 list steps without replacing authored workflow fields", () => {

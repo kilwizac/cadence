@@ -2,7 +2,8 @@ import { app, BrowserWindow } from "electron";
 import { promises as fs } from "node:fs";
 import { join } from "node:path";
 import sanitizeHtml from "sanitize-html";
-import type { Area, ProcessStatus, Sop, SopStatus, Workspace } from "../src/shared/types";
+import type { Area, ProcessStatus, Sop, SopStatus, Step, StepType, Workspace } from "../src/shared/types";
+import { workflowRoutes } from "../src/shared/workflow";
 import { chooseSavePath, safeFileName } from "./dialogs";
 import { sopDocx } from "./sop-docx";
 
@@ -10,6 +11,7 @@ const sopStatuses: Record<SopStatus, string> = { draft: "Draft", review: "In rev
 const processStatuses: Record<ProcessStatus, string> = {
   unmapped: "Not mapped", mapped: "Mapped", documented: "Documented", optimized: "Optimized",
 };
+const stepTypes: Record<StepType, string> = { action: "Action", decision: "Decision", handoff: "Handoff", wait: "Wait" };
 const date = (value: Date) => Number.isNaN(value.getTime()) ? "Unknown" : new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(value);
 const escape = (value: string) => value.replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -61,6 +63,9 @@ function documentHtml(title: string, body: string) {
   .rich { margin-bottom: 16pt; }
   .rich h1, .rich h2 { font-size: 13pt; margin-top: 11pt; }
   .rich h3, .rich h4, .rich h5, .rich h6 { font-size: 11pt; margin-top: 9pt; }
+  .process-steps > li { break-inside: avoid; margin-bottom: 7pt; }
+  .step-details { color: #4a5669; }
+  .step-outcomes { margin: 2pt 0 0; }
 </style></head><body>${body}</body></html>`;
 }
 
@@ -70,6 +75,48 @@ export function sopPrintHtml(sop: Sop, area: string) {
     <p class="meta">${escape(area || "Untitled area")} · ${escape(sopMeta(sop))}</p>
     ${sop.kind === "written" ? `<div class="rich">${cleanContent(sop.content)}</div>` : `<p>${escape(attachmentLabel(sop))}</p><p>The attachment is not included in this export.</p>`}
   </main>`);
+}
+
+function processStepsHtml(steps: Step[]) {
+  if (!steps.length) return "<p>No steps recorded.</p>";
+  const numbers = new Map(steps.map((step, index) => [step.id, index + 1]));
+  const routes = workflowRoutes(steps);
+  const direction = (target?: string) => target === undefined
+    ? "No valid destination. Do not continue."
+    : `Go to step ${numbers.get(target)}.`;
+  const items = steps.map((step, index) => {
+    const type = step.type ?? "action";
+    const role = step.role?.trim();
+    const system = step.system?.trim();
+    const minutes = step.durationMinutes ?? 0;
+    const details = [
+      role && `Role: ${role}`,
+      system && `System: ${system}`,
+      Number.isFinite(minutes) && minutes > 0 && `Estimate: ${minutes} min`,
+    ].filter(Boolean).join(" · ");
+    const route = routes[index];
+    let instruction = "";
+    if (route.kind === "decision") {
+      instruction = route.outcomes.length
+        ? `<ul class="step-outcomes">${route.outcomes.map(({ label, target }, outcomeIndex) =>
+          `<li><strong>${escape(label || `Outcome ${outcomeIndex + 1} (unlabeled)`)}:</strong> ${direction(target)}</li>`).join("")}</ul>`
+        : "<p>No outcomes recorded. Do not continue.</p>";
+    } else if (route.kind === "jump") {
+      instruction = `<p><strong>Next:</strong> ${direction(route.target)}</p>`;
+    } else if (route.kind === "end") {
+      instruction = "<p><strong>End this path.</strong></p>";
+    }
+    return `<li><p><strong>${escape(stepTypes[type] ?? type)}:</strong> ${escape(step.text.trim() ? step.text : "Untitled step")}</p>${
+      details ? `<p class="step-details">${escape(details)}</p>` : ""
+    }${instruction}</li>`;
+  }).join("");
+  const decisionGuidance = routes.some((route) => route.kind === "decision")
+    ? " At a decision, follow only a matching outcome."
+    : "";
+  const guidance = routes.some((route) => route.kind !== "list")
+    ? `<p>Start at step 1. Follow the list in order unless a step tells you otherwise.${decisionGuidance}</p>`
+    : "";
+  return `${guidance}<ol class="process-steps">${items}</ol>`;
 }
 
 export function manualPrintHtml(workspace: Workspace) {
@@ -82,7 +129,7 @@ export function manualPrintHtml(workspace: Workspace) {
       <h3>${escape(process.name || "Untitled process")}</h3>
       <p class="meta">Owner: ${escape(people.get(process.ownerId ?? "") || "Unassigned")} · ${escape(processStatuses[process.status] ?? process.status)}</p>
       ${process.description ? `<p>${escape(process.description)}</p>` : ""}
-      ${process.steps.length ? `<ol>${process.steps.map((step) => `<li>${escape(step.text)}</li>`).join("")}</ol>` : "<p>No steps recorded.</p>"}
+      ${processStepsHtml(process.steps)}
     </section>`).join("") || "<p>No processes recorded.</p>"}
     <h2>Written SOPs</h2>${area.sops.filter((sop) => sop.kind === "written").map((sop) => `<section>
       <h3>${escape(sopTitle(sop))}</h3><p class="meta">${escape(sopMeta(sop))}</p>

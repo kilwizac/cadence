@@ -5,11 +5,11 @@ import { Graph, layout } from "@dagrejs/dagre";
 import { Background, Handle, MarkerType, Panel, Position, ReactFlow, getViewportForBounds, useReactFlow, useViewportStore, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { Process, Step } from "../../../shared/types";
+import { removeProcessStep, workflowEdges } from "../../../shared/workflow";
 import { newStep } from "../../model";
 import { EmptyState } from "../ui";
 import { StepConnections } from "./StepConnections";
 import { STEP_TYPES, StepFields } from "./StepFields";
-import { removeProcessStep, workflowEdges } from "./workflow";
 import "./ProcessFlow.css";
 
 type StepNode = Node<{ step: Step; number: number }, "step">;
