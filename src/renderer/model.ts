@@ -224,8 +224,16 @@ export const touch = (sop: Sop) => {
   sop.updatedAt = now();
 };
 
+export function setSopText(sop: Sop, field: "title" | "content", value: string) {
+  if (sop.status === "approved" || sop[field] === value) return;
+  sop[field] = value;
+  touch(sop);
+}
+
 export function setSopStatus(sop: Sop, status: SopStatus) {
-  if (status === "approved" && sop.status !== "approved") {
+  if (sop.status === status) return;
+  touch(sop);
+  if (status === "approved") {
     sop.revision += 1;
     sop.lastReviewedAt = sop.updatedAt;
   }
