@@ -38,6 +38,7 @@ Cadence is a local-first desktop app for turning tribal knowledge into a living 
 ### People Directory & SOP Training Matrix
 - Maintain a directory of team members, roles, and area memberships.
 - Track who is **Current**, **Outdated**, or **Missing** training. Select **Record** in a missing or outdated cell to confirm the person and approved revision together.
+- Choose **View training** beside a person's name to go directly to their row, or filter the matrix by person and the area that owns the SOP.
 
 ![People directory and SOP training matrix](docs/screenshots/people-training.png)
 

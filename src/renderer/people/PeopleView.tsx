@@ -1,14 +1,17 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { ActionIcon, Badge, Button, Group, Modal, MultiSelect, Paper, ScrollArea, Stack, Table, Text, TextInput, Title, Tooltip } from "@mantine/core";
-import { IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconPencil, IconPlus, IconSchool, IconTrash } from "@tabler/icons-react";
 import type { Area, Person, Workspace } from "../../shared/types";
 import { EmptyState, confirmDelete } from "../components/ui";
 import type { Update } from "../store";
-import { TrainingMatrix } from "./TrainingMatrix";
+import { TrainingMatrix, type TrainingScope } from "./TrainingMatrix";
 import { RACI_ROLES, newPerson } from "./model";
 
 export function PeopleView({ workspace, update }: { workspace: Workspace; update: Update }) {
   const [editing, setEditing] = useState<Person | "new" | null>(null);
+  const [scope, setScope] = useState<TrainingScope>({ personId: null, areaId: null });
+  const trainingTitle = useRef<HTMLHeadingElement>(null);
+  const hasSops = workspace.areas.some((area) => area.sops.length > 0);
   const people = [...workspace.people].sort((a, b) => a.name.localeCompare(b.name));
 
   const remove = (person: Person) =>
@@ -47,7 +50,7 @@ export function PeopleView({ workspace, update }: { workspace: Workspace; update
                     <Table.Th scope="col">Role / title</Table.Th>
                     <Table.Th scope="col">Areas</Table.Th>
                     <Table.Th scope="col">Email</Table.Th>
-                    <Table.Th scope="col" w={88}><Text size="sm" fw={600}>Actions</Text></Table.Th>
+                    <Table.Th scope="col" w={hasSops ? 120 : 88}><Text size="sm" fw={600}>Actions</Text></Table.Th>
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
@@ -66,6 +69,17 @@ export function PeopleView({ workspace, update }: { workspace: Workspace; update
                       <Table.Td>{person.email || "—"}</Table.Td>
                       <Table.Td>
                         <Group gap={4} wrap="nowrap">
+                          {hasSops && (
+                            <Tooltip label="View training">
+                              <ActionIcon variant="subtle" color="gray" aria-label={`View training for ${person.name}`} onClick={() => {
+                                setScope({ personId: person.id, areaId: null });
+                                trainingTitle.current?.focus({ preventScroll: true });
+                                trainingTitle.current?.scrollIntoView({ block: "start" });
+                              }}>
+                                <IconSchool size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                          )}
                           <Tooltip label="Edit person">
                             <ActionIcon variant="subtle" color="gray" aria-label={`Edit ${person.name}`} onClick={() => setEditing(person)}>
                               <IconPencil size={16} />
@@ -85,7 +99,7 @@ export function PeopleView({ workspace, update }: { workspace: Workspace; update
             </Table.ScrollContainer>
           )}
         </Paper>
-        <TrainingMatrix people={people} areas={workspace.areas} update={update} />
+        <TrainingMatrix people={people} areas={workspace.areas} update={update} scope={scope} onScope={setScope} titleRef={trainingTitle} />
       </Stack>
       {editing && (
         <PersonForm

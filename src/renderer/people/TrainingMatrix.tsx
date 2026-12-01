@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { Button, Group, Modal, Paper, Stack, Table, Text, Title } from "@mantine/core";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { Button, Group, Modal, Paper, Select, Stack, Table, Text, Title } from "@mantine/core";
 import type { Area, Person } from "../../shared/types";
 import { EmptyState } from "../components/ui";
-import { SOP_STATUSES, labelOf } from "../model";
+import { SOP_STATUSES, labelOf, plural } from "../model";
 import type { Update } from "../store";
 import { TrainingBadge } from "./TrainingBadge";
 import { trainingStatus } from "./model";
@@ -11,12 +11,26 @@ import { canRecordTrainingGap, findTrainingGap, recordTrainingGap, type Training
 const rowHeader = { position: "sticky", insetInlineStart: 0, background: "var(--mantine-color-body)", zIndex: 1 } as const;
 const wrapLabel = { overflowWrap: "anywhere" } as const;
 
-export function TrainingMatrix({ people, areas, update }: { people: Person[]; areas: Area[]; update: Update }) {
+export type TrainingScope = { personId: string | null; areaId: string | null };
+
+export function TrainingMatrix({ people, areas, update, scope, onScope, titleRef }: {
+  people: Person[];
+  areas: Area[];
+  update: Update;
+  scope: TrainingScope;
+  onScope: (scope: TrainingScope) => void;
+  titleRef: RefObject<HTMLHeadingElement | null>;
+}) {
   const [gap, setGap] = useState<TrainingGap | null>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
+  const personFilter = useRef<HTMLInputElement>(null);
+  const areaFilter = useRef<HTMLInputElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const origin = useRef<{ button: HTMLButtonElement; cell: HTMLTableCellElement | null } | null>(null);
-  const sops = areas.flatMap((area) => area.sops.map((sop) => ({
+  const documentedAreas = areas.filter((area) => area.sops.length > 0);
+  const person = people.find(({ id }) => id === scope.personId);
+  const area = documentedAreas.find(({ id }) => id === scope.areaId);
+  const visiblePeople = person ? [person] : people;
+  const sops = (area ? [area] : documentedAreas).flatMap((area) => area.sops.map((sop) => ({
     area,
     sop,
     key: `${area.id}:${sop.id}`,
@@ -32,7 +46,7 @@ export function TrainingMatrix({ people, areas, update }: { people: Person[]; ar
     const focusTarget = button.isConnected ? button : cell?.isConnected ? cell : titleRef.current;
     focusTarget?.focus({ preventScroll: true });
     origin.current = null;
-  }, [gap, target]);
+  }, [gap, target, titleRef]);
 
   const close = () => setGap(null);
   const confirm = () => {
@@ -48,6 +62,21 @@ export function TrainingMatrix({ people, areas, update }: { people: Person[]; ar
         <Title ref={titleRef} tabIndex={-1} order={2} size="h3">SOP training matrix</Title>
         <Text c="dimmed" size="sm">Training is current when it matches the latest approved revision. Select Record on a missing or outdated cell to confirm training.</Text>
       </Stack>
+      {people.length > 0 && documentedAreas.length > 0 && (
+        <Group align="flex-end" gap="sm" role="group" aria-label="Training filters">
+          <Select ref={personFilter} label="Person" placeholder="All people" w={220} searchable clearable
+            clearButtonProps={{ "aria-label": "Clear person filter", "aria-hidden": false, tabIndex: 0 }}
+            onClear={() => personFilter.current?.focus()} nothingFoundMessage="No matching people"
+            data={people.map((item) => ({ value: item.id, label: item.name }))}
+            value={person?.id ?? null} onChange={(personId) => onScope({ ...scope, personId })} />
+          <Select ref={areaFilter} label="SOP area" placeholder="All areas" w={200} searchable clearable
+            clearButtonProps={{ "aria-label": "Clear SOP area filter", "aria-hidden": false, tabIndex: 0 }}
+            onClear={() => areaFilter.current?.focus()} nothingFoundMessage="No matching areas"
+            data={documentedAreas.map((item) => ({ value: item.id, label: item.name || "Untitled area" }))}
+            value={area?.id ?? null} onChange={(areaId) => onScope({ ...scope, areaId })} />
+          <Text role="status" size="xs" c="dimmed" mb={8}>{plural(visiblePeople.length, "person", "people")} · {plural(sops.length, "SOP")}</Text>
+        </Group>
+      )}
       <Paper withBorder radius="md">
         {people.length === 0 || sops.length === 0 ? (
           <EmptyState
@@ -82,7 +111,7 @@ export function TrainingMatrix({ people, areas, update }: { people: Person[]; ar
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
-                {people.map((person) => (
+                {visiblePeople.map((person) => (
                   <Table.Tr key={person.id}>
                     <Table.Th scope="row" style={rowHeader}>
                       <Text size="sm" fw={600} maw={144} lineClamp={2} title={person.name} style={wrapLabel}>{person.name}</Text>
