@@ -1,18 +1,35 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { ActionIcon, Badge, Button, Group, Modal, MultiSelect, Paper, ScrollArea, Stack, Table, Text, TextInput, Title, Tooltip } from "@mantine/core";
 import { IconPencil, IconPlus, IconSchool, IconTrash } from "@tabler/icons-react";
 import type { Area, Person, Workspace } from "../../shared/types";
 import { EmptyState, confirmDelete } from "../components/ui";
 import type { Update } from "../store";
+import { ProcessResponsibilities } from "./ProcessResponsibilities";
 import { TrainingMatrix, type TrainingScope } from "./TrainingMatrix";
 import { RACI_ROLES, newPerson } from "./model";
+import "./people.css";
 
-export function PeopleView({ workspace, update }: { workspace: Workspace; update: Update }) {
+export function PeopleView({ workspace, update, onOpenProcess }: {
+  workspace: Workspace;
+  update: Update;
+  onOpenProcess: (areaId: string, processId: string) => void;
+}) {
   const [editing, setEditing] = useState<Person | "new" | null>(null);
   const [scope, setScope] = useState<TrainingScope>({ personId: null, areaId: null });
+  const [responsibilitiesId, setResponsibilitiesId] = useState<string | null>(null);
+  const responsibilitiesTitle = useRef<HTMLHeadingElement>(null);
+  const responsibilitiesTrigger = useRef<HTMLButtonElement>(null);
   const trainingTitle = useRef<HTMLHeadingElement>(null);
   const hasSops = workspace.areas.some((area) => area.sops.length > 0);
   const people = [...workspace.people].sort((a, b) => a.name.localeCompare(b.name));
+  const responsibilitiesPerson = people.find(({ id }) => id === responsibilitiesId);
+  const selectedPersonId = responsibilitiesPerson?.id;
+
+  useLayoutEffect(() => {
+    if (!selectedPersonId) return;
+    responsibilitiesTitle.current?.focus({ preventScroll: true });
+    responsibilitiesTitle.current?.scrollIntoView({ block: "start" });
+  }, [selectedPersonId]);
 
   const remove = (person: Person) =>
     confirmDelete(`Delete ${person.name}?`, "Their process ownership, RACI assignments and SOP training records will be removed. Their follow-ups will become unassigned.", () =>
@@ -35,7 +52,7 @@ export function PeopleView({ workspace, update }: { workspace: Workspace; update
         <Group justify="space-between" align="flex-start">
           <Stack gap={4}>
             <Title order={1} size="h2">People</Title>
-            <Text c="dimmed" size="sm">Manage the people who do the work and the areas they belong to.</Text>
+            <Text c="dimmed" size="sm">Manage your team and see which processes each person owns or contributes to.</Text>
           </Stack>
           <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing("new")}>Add person</Button>
         </Group>
@@ -43,15 +60,15 @@ export function PeopleView({ workspace, update }: { workspace: Workspace; update
           {people.length === 0 ? (
             <EmptyState title="No people yet" body="Add someone here or create a person when assigning a process owner." />
           ) : (
-            <Table.ScrollContainer minWidth={560} type="native">
-              <Table verticalSpacing="sm" horizontalSpacing="md">
+            <Table.ScrollContainer minWidth={680} type="native">
+              <Table className="people-directory" layout="fixed" verticalSpacing="sm" horizontalSpacing="md" aria-label="People directory">
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th scope="col">Name</Table.Th>
                     <Table.Th scope="col">Role / title</Table.Th>
                     <Table.Th scope="col">Areas</Table.Th>
-                    <Table.Th scope="col">Email</Table.Th>
-                    <Table.Th scope="col" w={hasSops ? 120 : 88}><Text size="sm" fw={600}>Actions</Text></Table.Th>
+                    <Table.Th scope="col" w="20%">Email</Table.Th>
+                    <Table.Th scope="col" w={hasSops ? 248 : 216}><Text size="sm" fw={600}>Actions</Text></Table.Th>
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
@@ -62,7 +79,7 @@ export function PeopleView({ workspace, update }: { workspace: Workspace; update
                       <Table.Td>
                         <Group gap={4}>
                           {workspace.areas.filter(({ id }) => person.areaIds.includes(id)).map((area) => (
-                            <Badge key={area.id} color="gray" variant="light">{area.name || "Untitled area"}</Badge>
+                            <Badge key={area.id} color="gray" variant="light" maw="100%" title={area.name || "Untitled area"}>{area.name || "Untitled area"}</Badge>
                           ))}
                           {person.areaIds.length === 0 && "—"}
                         </Group>
@@ -70,6 +87,21 @@ export function PeopleView({ workspace, update }: { workspace: Workspace; update
                       <Table.Td>{person.email || "—"}</Table.Td>
                       <Table.Td>
                         <Group gap={4} wrap="nowrap">
+                          <Button
+                            size="compact-sm"
+                            mih={28}
+                            variant={selectedPersonId === person.id ? "light" : "subtle"}
+                            style={{ flex: "none" }}
+                            aria-label={`Responsibilities for ${person.name}`}
+                            aria-expanded={selectedPersonId === person.id}
+                            aria-controls="people-responsibilities"
+                            onClick={(event) => {
+                              responsibilitiesTrigger.current = event.currentTarget;
+                              setResponsibilitiesId(selectedPersonId === person.id ? null : person.id);
+                            }}
+                          >
+                            Responsibilities
+                          </Button>
                           {hasSops && (
                             <Tooltip label="View training">
                               <ActionIcon variant="subtle" color="gray" aria-label={`View training for ${person.name}`} onClick={() => {
@@ -100,6 +132,20 @@ export function PeopleView({ workspace, update }: { workspace: Workspace; update
             </Table.ScrollContainer>
           )}
         </Paper>
+        <div id="people-responsibilities" hidden={!responsibilitiesPerson}>
+          {responsibilitiesPerson && (
+            <ProcessResponsibilities
+              person={responsibilitiesPerson}
+              areas={workspace.areas}
+              titleRef={responsibilitiesTitle}
+              onOpenProcess={onOpenProcess}
+              onClose={() => {
+                setResponsibilitiesId(null);
+                responsibilitiesTrigger.current?.focus();
+              }}
+            />
+          )}
+        </div>
         <TrainingMatrix people={people} areas={workspace.areas} update={update} scope={scope} onScope={setScope} titleRef={trainingTitle} />
       </Stack>
       {editing && (

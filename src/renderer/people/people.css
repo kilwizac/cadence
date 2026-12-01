@@ -1,0 +1,77 @@
+.people-directory th,
+.people-directory td,
+.people-responsibility-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.people-responsibilities-title {
+  scroll-margin-top: var(--mantine-spacing-md);
+}
+
+.people-responsibilities-title:focus-visible,
+.people-responsibility-row:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
+.people-responsibilities-area {
+  background: var(--mantine-color-default-hover);
+  border-radius: var(--mantine-radius-md) var(--mantine-radius-md) 0 0;
+}
+
+.people-responsibility-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.people-responsibility-list li {
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.people-responsibility-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  width: 100%;
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+}
+
+.people-responsibility-row:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.people-responsibility-list li:last-child .people-responsibility-row {
+  border-radius: 0 0 var(--mantine-radius-md) var(--mantine-radius-md);
+}
+
+.people-responsibility-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.people-responsibility-row > svg {
+  color: var(--mantine-primary-color-filled);
+}
+
+.people-responsibility-position {
+  display: block;
+}
+
+.people-responsibility-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+@media (max-width: 42em) {
+  .people-responsibility-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .people-responsibility-badges {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { emptyWorkspace, migrate, newArea, newFileSop, newProcess, newWrittenSop, setSopStatus } from "../model";
-import { emptyRaci, newPerson, recordTraining, trainingStatus } from "./model";
+import { emptyRaci, newPerson, processResponsibilities, recordTraining, trainingStatus } from "./model";
 
 describe("people migration", () => {
   test("reuses owners by name across areas and links their memberships", () => {
@@ -40,6 +40,55 @@ describe("people migration", () => {
     });
     expect(workspace.people).toHaveLength(1);
     expect(workspace.areas[0].processes[0].ownerId).toBe(workspace.people[0].id);
+  });
+});
+
+describe("process responsibilities", () => {
+  test("coalesces ownership and RACI matches by process, regardless of area membership", () => {
+    const quality = newArea("Quality", 152, "quality", 0, 0);
+    const shipping = newArea("Shipping", 212, "shipping", 3, 0);
+    const person = newPerson("Avery Smith", [quality.id]);
+    const nameTwin = newPerson(person.name);
+    const owned = newProcess("Pack order");
+    owned.ownerId = person.id;
+    const assigned = newProcess("Send order");
+    assigned.ownerId = nameTwin.id;
+    assigned.raci.consulted.push(person.id);
+    const both = newProcess("Load order");
+    both.ownerId = person.id;
+    both.raci.responsible.push(person.id, person.id);
+    both.raci.accountable.push(nameTwin.id, person.id);
+    both.raci.informed.push(person.id);
+    quality.processes.push({ ...newProcess("Audit order"), ownerId: nameTwin.id });
+    shipping.processes.push(owned, assigned, both);
+
+    const groups = processResponsibilities([quality, shipping], person.id);
+    expect(groups.map(({ area }) => area.id)).toEqual([shipping.id]);
+    expect(groups[0].processes.map(({ id, isOwner, roles }) => [id, isOwner, roles.map(({ value }) => value)])).toEqual([
+      [owned.id, true, []],
+      [assigned.id, false, ["consulted"]],
+      [both.id, true, ["responsible", "accountable", "informed"]],
+    ]);
+    expect(processResponsibilities([quality, shipping], "missing-person")).toEqual([]);
+  });
+
+  test("keeps exact IDs and map order for duplicates within and across areas", () => {
+    const shipping = newArea("Shipping", 212, "shipping", 3, 0);
+    const quality = newArea("Quality", 152, "quality", 0, 0);
+    const person = newPerson("Avery Smith");
+    const process = { ...newProcess("Review"), ownerId: person.id };
+    const duplicate = { ...newProcess(" Review "), ownerId: person.id };
+    const otherArea = { ...newProcess("Review"), ownerId: person.id };
+    shipping.processes.push(newProcess("Unrelated"), process, duplicate);
+    quality.processes.push(otherArea);
+
+    expect(processResponsibilities([shipping, quality], person.id).map(({ area, processes }) => [
+      area.id,
+      processes.map(({ id, name, position }) => [id, name, position]),
+    ])).toEqual([
+      [quality.id, [[otherArea.id, "Review", null]]],
+      [shipping.id, [[process.id, "Review", 2], [duplicate.id, "Review", 3]]],
+    ]);
   });
 });
 

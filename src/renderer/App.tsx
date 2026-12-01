@@ -245,7 +245,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
         {hasDesktopFiles && <WorkspaceMenu />}
       </header>
 
-      {view === "people" && <main className="main"><PeopleView workspace={workspace} update={update} /></main>}
+      {view === "people" && <main className="main"><PeopleView workspace={workspace} update={update} onOpenProcess={openAreaProcess} /></main>}
       {view === "insights" && (
         <main className="main">
           <Suspense fallback={<Center style={{ flex: 1 }}><Loader aria-label="Loading insights" /></Center>}>
