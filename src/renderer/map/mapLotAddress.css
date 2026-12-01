@@ -1,0 +1,20 @@
+.map-lot-form {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.map-lot-form .mantine-TextInput-wrapper { flex: 1 1 9rem; min-width: 0; margin-bottom: 0; }
+.map-lot-form input { font-family: ui-monospace, monospace; }
+.map-area-list .map-area-address, .map-area-list .map-area-row-detail { color: var(--mantine-color-gray-7); }
+
+.map-area-rows li:has(> .map-lot-form) > .map-area-row { border-radius: 8px 8px 0 0; }
+.map-area-rows .map-lot-form {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #99b6f1;
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  background: white;
+}

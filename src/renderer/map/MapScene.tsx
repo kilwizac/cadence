@@ -47,6 +47,7 @@ export function MapScene(props: Props) {
           unavailable={mode === "failed"}
           onSelect={props.onSelect}
           onPlace={props.onPlace}
+          onMove={props.onMove}
         />
       )}
     </div>
