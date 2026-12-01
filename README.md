@@ -7,53 +7,57 @@
 
 Cadence is a local-first desktop app for turning tribal knowledge into a living operational map. Place each department or business area (Shipping & Receiving, Engineering, Production, Quality, Sales…) on an isometric site model, connect handoffs between them, build out processes and branching workflows, write or attach SOPs, track team training, and surface what needs attention next — all stored privately on your machine.
 
-![Cadence isometric 3D operations map](docs/screenshots/map-overview.png)
+![Four areas on a print shop's map, with approved SOP coverage ranging from no processes to 2/2 covered](docs/screenshots/map-coverage.png)
 
 ---
 
 ## Features
 
 ### Isometric 3D Site Map & Handoffs
-- **Build your operational layout:** Place any of nine area types on an 18×18 site board, then drag lots to reorganize. A 2×2 outline previews each drop; if it is blocked, the map names the overlapping area or marks the site boundary.
+- **Build your operational layout:** Place any of nine area types on an [18×18 site board](docs/screenshots/map-overview.png), then drag lots to reorganize. A 2×2 outline previews each drop; if it is blocked, the map names the overlapping area or marks the site boundary.
 - **Equipment grows with your work:** Each process you add populates equipment props on that area's lot, giving you an at-a-glance sense of where work is concentrated.
 - **Explore from every angle:** Pan, zoom, frame your areas or the full site grid, rotate the camera across four compass bearings, and toggle map labels on or off.
-- **Use the map without 3D:** Open the area list to select areas by keyboard or place a new one at the next available address. The list opens automatically if the 3D map cannot load.
+- **Place and move lots without 3D:** In **Area list**, choose the first open 2×2 lot or enter its top-left address, such as `B04`. Select an existing area and use **Move to address** to relocate it. The list works by keyboard and opens automatically if the 3D map cannot load.
+- **See approved SOP coverage:** Turn on **Approved SOP coverage** on the map or in the area list. A label of `2/3 covered` means two of that area's three processes link to at least one approved SOP. Areas without processes say **No processes**.
 - **Map handoffs between areas:** Connect areas with labeled directional routes. Select an area for adjacent handoffs, or open its **Flows** tab and trace **Upstream** or **Downstream**. The same handoffs appear as a list so you can follow a branch without using the 3D view.
 
 ### Processes, RACI & Editable Flow Diagrams
 - **Track maturity:** Move every process from `Not mapped` → `Mapped` → `Documented` → `Optimized`, assign an owner, and define Responsible, Accountable, Consulted, and Informed (RACI) roles.
 - **Capture step details:** Record step types (`Action`, `Decision`, `Handoff`, `Wait`), responsible roles, systems/tools, and estimated durations.
 - **Visual workflow editor:** Open any process as a flow diagram to connect steps and branch decision outcomes. Search **Jump to step** by number or text to center a step at readable size, or use **Fit flow** to see the whole process.
+- **Check a workflow before sharing it:** Open **Route check** to find a decision without outcomes, a branch or jump with an invalid destination, or a step unreachable from step 1. Select a finding to open that step and repair its connections.
 
 ![Area panel showing processes, owner, and RACI assignments](docs/screenshots/area-panel.png)
 
 ![Editable process flow diagram with decision branches](docs/screenshots/process-flow.png)
 
 ### SOPs, Revisions & Exports
-- **Write or attach:** Draft SOPs in a built-in rich-text editor (with a starter template) or drag and drop existing PDFs, Word docs, spreadsheets, and images. Attached files are copied into Cadence's local library so links never break.
+- **Write or attach:** Start from the SOP template in the rich-text editor or drop existing PDFs, Word files, spreadsheets, and images into the SOP library. Cadence keeps its own copy, so moving the original doesn't break the link. If one file in a drop can't be read, the others still import.
 - **Find an area's SOPs:** Search by title or original filename and filter by approval status. Approved entries show their revision before you open them.
-- **Revise without losing track of training:** Approval locks the title and written instructions. Record a review without changing the revision, or move the SOP to draft, edit it, and approve a new revision. Training for earlier revisions then shows as outdated.
-- **Shareable exports:** Export individual SOPs to **PDF** or **Word (`.docx`)**, or generate a complete **Operations Manual PDF** with a cover page, table of contents, processes, SOPs, and an appendix of open improvement notes.
+- **Revise without losing training or links:** Approval locks the title, instructions, and attached file. Choose **Move to draft** to edit an approved SOP. For a file SOP in draft or review, **Replace file** keeps its process links and training records. Recording a review doesn't change the revision; approving a new revision marks earlier training outdated.
+- **Shareable exports:** Export an individual SOP as **PDF** or **Word (`.docx`)**. Under **Workspace actions → Export manual**, the Operations Manual PDF prints each decision outcome, jump, and stopping point from the diagram. Its appendix lists only open improvement notes, with their assignee and due date when set.
 
 ### People Directory & SOP Training Matrix
-- Maintain a directory of team members, roles, and area memberships.
+- Maintain a directory of team members, roles, and area memberships. Choose **Responsibilities** beside a person to see the processes they own or have a RACI role in, across areas. Select a process to open it directly.
 - Track who is **Current**, **Outdated**, or **Missing** training. Select **Record** in a missing or outdated cell to confirm the person and approved revision together.
 - Choose **View training** beside a person's name to go directly to their row, or filter the matrix by person and the area that owns the SOP.
+- Choose **Export CSV** for one row per person and approved SOP in the current filters. The register includes the approved revision, training status, recorded revision and date, and stable IDs to distinguish people, SOPs, or areas with the same name. Drafts and SOPs in review are excluded.
 
 ![People directory and SOP training matrix](docs/screenshots/people-training.png)
 
 ### Insights, Notes & Instant Search
-- **Insights dashboard:** See process status by area, approved SOP coverage, open notes by kind (`Improvement`, `Come back to`, `Issue`, `Question`) and age, mapped handoffs, and upcoming or overdue SOP reviews.
+- **[Insights dashboard](docs/screenshots/insights.png):** See process status by area, approved SOP coverage, open notes by kind (`Improvement`, `Come back to`, `Issue`, `Question`) and age, mapped handoffs, and upcoming or overdue SOP reviews.
 - **Close documentation gaps:** Open a coverage gap to go to the exact process. Link an existing SOP or choose **Write an SOP** to start a draft already linked to that process. The gap closes when a linked SOP is approved.
-- **Follow-ups drawer:** Collects every unresolved note across the map. Choose a note here or in Insights to open its area and focus that exact note.
+- **Assign and triage follow-ups:** In an area's **Notes** tab, edit an existing note, assign a person, or set a due date without losing its process link. In **Follow-ups**, combine an assignee (or **Unassigned**) with **Overdue**, **Due today**, **Upcoming**, or **No due date**. Resolve a note there or select it to open the original.
 - **Spotlight search (`⌘K` on macOS, `Ctrl+K` on Windows and Linux):** Open a matching area, process, SOP, or open note. Choosing a note scrolls it into view, even if the Notes tab was showing resolved items.
 
-![Insights dashboard showing documentation coverage and process status](docs/screenshots/insights.png)
+![Follow-ups for Harbor Works showing assignees, overdue items, and notes due today across three areas](docs/screenshots/follow-ups.png)
 
 ### Local-First Data & Safe Backups
 - Everything autosaves locally — no accounts, subscriptions, or cloud sync required.
 - On macOS, data lives in `~/Library/Application Support/Cadence/` (`workspace.json` + `attachments/`).
-- Cadence automatically creates daily `.cadence` backup archives (retaining the latest 14 days), lets you save manual backups anytime, and saves a safety copy before restoring.
+- Cadence keeps the 14 most recent automatic daily `.cadence` backups. You can also save a backup from **Workspace actions**.
+- Choose **Restore** to compare the current and archived workspace names and their area, process, SOP, and people counts before changing anything. The preview also shows how many attachment files are in the archive. Confirming saves a safety copy of the current workspace before replacing it; canceling leaves it alone.
 
 ---
 
@@ -90,6 +94,7 @@ bun run start
 | `bun run typecheck` | Type-check the renderer, main process, and shared code |
 | `bun run test` | Run unit tests |
 | `bun run smoke` | Build and exercise the app in a hidden offscreen window (uses a temp workspace) |
+| `xvfb-run -a bun run smoke --software-gl` | Run the same test on Linux without a display or hardware GPU |
 | `bun run build` | Type-check and bundle the renderer, main process, and preload script |
 | `bun run notices` | Regenerate `THIRD_PARTY_NOTICES.txt` after changing runtime dependencies |
 | `bun run icon:mac` | Regenerate `build/icon.png` and `build/icon.icns` |
@@ -97,7 +102,7 @@ bun run start
 
 ### Building macOS releases
 
-Pushes to `main` run typecheck, unit tests, and build in GitHub Actions (`.github/workflows/ci.yml`). To build downloadable macOS packages in CI, trigger the **Cadence CI** workflow manually from `main` and download the **Cadence-macOS** artifact.
+Pushes and pull requests to `main` run typecheck, unit tests, a production build, and a sandboxed Electron smoke test in [GitHub Actions](.github/workflows/ci.yml). The smoke test uses a temporary workspace and software rendering on Linux; it doesn't change the installed app's graphics settings. To build downloadable macOS packages in CI, trigger the **Cadence CI** workflow manually from `main` and download the **Cadence-macOS** artifact.
 
 Code signing and notarization are optional:
 - Set `CSC_LINK` and `CSC_KEY_PASSWORD` to sign with a Developer ID Application certificate.
@@ -108,7 +113,7 @@ Code signing and notarization are optional:
 
 ## Architecture & 3D Assets
 
-- `electron/` — Electron main process (local storage, `.cadence` backups, PDF/DOCX export, `app://` protocol handler) and sandboxed preload bridge.
+- `electron/` — Electron main process (local storage, `.cadence` backups, PDF/DOCX/CSV exports, `app://` protocol handler) and sandboxed preload bridge.
 - `src/renderer/` — React 19 + Mantine 9 UI built with Vite; `src/renderer/map/` renders the orthographic isometric 3D scene with React Three Fiber.
 - `src/shared/` — Domain types and IPC bridge contracts shared between main and renderer processes.
 

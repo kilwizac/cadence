@@ -27,6 +27,8 @@ bun run test
 bun run build
 ```
 
+For a desktop change, run `bun run smoke` to exercise the built app in a temporary workspace. On Linux without a display or hardware GPU, use `xvfb-run -a bun run smoke --software-gl`. The [CI workflow](workflows/ci.yml) runs this smoke test with Electron's sandbox enabled.
+
 ## Project conventions
 
 - UI uses Mantine components and `@tabler/icons-react` only; no other UI kits.
