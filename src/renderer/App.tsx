@@ -2,16 +2,18 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Badge, Button, Center, Group, Kbd, Loader, Modal, Paper, SegmentedControl, Stack, Text, Title, UnstyledButton } from "@mantine/core";
 import { useOs } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { Spotlight, spotlight, type SpotlightActionGroupData } from "@mantine/spotlight";
-import { IconFileText, IconFlag, IconListCheck, IconMapPin, IconNote, IconPencil, IconPlus, IconSearch } from "@tabler/icons-react";
+import { spotlight } from "@mantine/spotlight";
+import { IconFlag, IconPencil, IconPlus, IconSearch } from "@tabler/icons-react";
 import type { Workspace } from "../shared/types";
 import { AreaForm } from "./components/AreaForm";
 import { AreaPanel, type PanelTab } from "./components/AreaPanel";
 import { CompanyProfileForm } from "./components/CompanyProfileForm";
 import { FollowUps } from "./components/FollowUps";
 import type { NoteFocus } from "./components/NotesTab";
+import type { ProcessFocus } from "./components/ProcessesTab";
 import { SopEditor } from "./components/SopEditor";
 import { WorkspaceMenu } from "./components/WorkspaceMenu";
+import { WorkspaceSearch } from "./components/WorkspaceSearch";
 import { MapScene, type Placement } from "./map/MapScene";
 import { traceFlows, type TraceMode } from "./map/flowTrace";
 import { findArea, newArea, plural } from "./model";
@@ -74,9 +76,8 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<PanelTab>("processes");
   const [traceMode, setTraceMode] = useState<TraceMode>("adjacent");
-  const [focusProcess, setFocusProcess] = useState<{ id: string; request: number } | null>(null);
+  const [focusProcess, setFocusProcess] = useState<ProcessFocus | null>(null);
   const [focusNote, setFocusNote] = useState<NoteFocus | null>(null);
-  const spotlightNote = useRef<{ areaId: string; noteId: string } | null>(null);
   const [placement, setPlacement] = useState<Placement | null>(null);
   const [adding, setAdding] = useState(false);
   const [editingCompany, setEditingCompany] = useState(false);
@@ -108,28 +109,28 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || view !== "map" || adding || editingCompany || openSop) return;
-      if (event.composedPath().some((target) => target instanceof HTMLElement && target.getAttribute("role") === "dialog")) return;
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || view !== "map" || adding || editingCompany || openSop) return;
+      if (event.composedPath().some((target) => target instanceof Element && target.matches('[role="dialog"], [data-mantine-stop-propagation="true"]'))) return;
       if (showFollowUps) closeFollowUps();
       else if (placement) setPlacement(null);
       else setSelectedId(null);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [view, adding, editingCompany, openSop, placement, showFollowUps, closeFollowUps]);
 
-  const select = useCallback((id: string | null, nextTab: PanelTab = "processes", processId: string | null = null) => {
+  const select = useCallback((id: string | null, nextTab: PanelTab = "processes", process: ProcessFocus | null = null) => {
     if (id) setView("map");
-    if (id !== selectedId || processId) setOpenSopId(null);
-    if (id !== selectedId || nextTab !== "processes" || processId) setTraceMode("adjacent");
+    if (id !== selectedId || process) setOpenSopId(null);
+    if (id !== selectedId || nextTab !== "processes" || process) setTraceMode("adjacent");
     setSelectedId(id);
     setFocusNote(null);
-    setFocusProcess((previous) => processId ? { id: processId, request: (previous?.request ?? 0) + 1 } : null);
-    if (id && (id !== selectedId || nextTab !== "processes" || processId)) setTab(nextTab);
+    setFocusProcess(process);
+    if (id && (id !== selectedId || nextTab !== "processes" || process)) setTab(nextTab);
   }, [selectedId]);
 
-  const openAreaProcess = useCallback((areaId: string, processId: string) => {
-    select(areaId, "processes", processId);
+  const openAreaProcess = useCallback((areaId: string, processId: string, stepId?: string) => {
+    select(areaId, "processes", { id: processId, stepId });
   }, [select]);
 
   const openAreaSop = useCallback((areaId: string, sopId: string) => {
@@ -151,51 +152,6 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
     update((draft) => void draft.areas.push(area));
     select(area.id);
   };
-
-  const searchActions = useMemo<SpotlightActionGroupData[]>(() => {
-    const areas = workspace.areas.map((area) => ({
-      id: `area-${area.id}`,
-      label: area.name || "Untitled area",
-      description: plural(area.processes.length, "process", "processes"),
-      leftSection: <IconMapPin size={18} />,
-      onClick: () => select(area.id),
-    }));
-    const processes = workspace.areas.flatMap((area) =>
-      area.processes.map((process) => ({
-        id: `process-${process.id}`,
-        label: process.name || "Untitled process",
-        description: [area.name, ...process.steps.map((step) => step.text)].join(" · "),
-        leftSection: <IconListCheck size={18} />,
-        onClick: () => openAreaProcess(area.id, process.id),
-      })),
-    );
-    const sops = workspace.areas.flatMap((area) =>
-      area.sops.map((sop) => ({
-        id: `sop-${sop.id}`,
-        label: sop.title || "Untitled SOP",
-        description: `${area.name} · ${sop.kind === "file" ? sop.attachment?.originalName : "Written SOP"}`,
-        leftSection: <IconFileText size={18} />,
-        onClick: () => openAreaSop(area.id, sop.id),
-      })),
-    );
-    const notes = workspace.areas.flatMap((area) =>
-      area.notes
-        .filter((note) => !note.resolved)
-        .map((note) => ({
-          id: `note-${note.id}`,
-          label: note.text,
-          description: area.name,
-          leftSection: <IconNote size={18} />,
-          onClick: () => { spotlightNote.current = { areaId: area.id, noteId: note.id }; },
-        })),
-    );
-    return [
-      { group: "Areas", actions: areas },
-      { group: "Processes", actions: processes },
-      { group: "SOPs", actions: sops },
-      { group: "Open notes", actions: notes },
-    ].filter((group) => group.actions.length > 0);
-  }, [workspace, select, openAreaProcess, openAreaSop]);
 
   return (
     <div className="app">
@@ -245,6 +201,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
           Follow-ups
         </Button>
         <Button leftSection={<IconPlus size={16} />} onClick={() => {
+          setShowFollowUps(false);
           setView("map");
           setAdding(true);
         }} disabled={Boolean(placement)}>
@@ -307,6 +264,7 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
             workspace={workspace}
             tab={tab}
             focusProcess={focusProcess}
+            onFocusProcess={setFocusProcess}
             focusNote={focusNote}
             onNoteFocusHandled={clearNoteFocus}
             onTab={(next) => {
@@ -345,20 +303,12 @@ function Shell({ workspace, saveState, update }: { workspace: Workspace; saveSta
 
       {view === "map" && selected && openSop && <SopEditor key={openSop.id} area={selected} sop={openSop} people={workspace.people} update={update} onClose={() => setOpenSopId(null)} />}
 
-      <Spotlight
-        actions={searchActions}
-        onSpotlightOpen={() => { spotlightNote.current = null; }}
-        onExitTransitionEnd={() => {
-          const target = spotlightNote.current;
-          spotlightNote.current = null;
-          if (target) openAreaNote(target.areaId, target.noteId);
-        }}
-        shortcut="mod + K"
-        tagsToIgnore={[]}
-        limit={30}
-        highlightQuery
-        nothingFound="Nothing matches"
-        searchProps={{ leftSection: <IconSearch size={18} />, placeholder: "Search areas, processes, SOPs and notes" }}
+      <WorkspaceSearch
+        areas={workspace.areas}
+        onOpenArea={select}
+        onOpenProcess={openAreaProcess}
+        onOpenSop={openAreaSop}
+        onOpenNote={openAreaNote}
       />
     </div>
   );

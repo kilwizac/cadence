@@ -41,9 +41,6 @@ export function FollowUps({ workspace, update, onOpenNote, onClose }: { workspac
             <Select ref={ownerInput} label="Assigned to" size="xs" placeholder="Anyone" searchable clearable
               clearButtonProps={{ "aria-label": "Clear assignee filter", "aria-hidden": false, tabIndex: 0 }}
               onClear={() => ownerInput.current?.focus()} nothingFoundMessage="No matching people"
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && event.currentTarget.getAttribute("aria-expanded") === "true") event.stopPropagation();
-              }}
               data={[{ value: "unassigned", label: "Unassigned" }, ...workspace.people.map((person) => ({ value: `id:${person.id}`, label: person.name }))]}
               value={owner} onChange={setOwner} />
             <NativeSelect label="Due" size="xs" value={due} onChange={(event) => setDue(event.currentTarget.value as DueFilter)}
