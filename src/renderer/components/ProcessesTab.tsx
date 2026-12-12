@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Accordion, ActionIcon, Badge, Button, Chip, Group, MultiSelect, Paper, Select, SimpleGrid, Stack, Text, TextInput, Textarea, Tooltip } from "@mantine/core";
-import { IconArrowDown, IconArrowUp, IconPencil, IconSitemap, IconX } from "@tabler/icons-react";
+import { IconArrowDown, IconArrowUp, IconPencil, IconX } from "@tabler/icons-react";
 import type { Area, NoteKind, Person, Process, ProcessStatus, Step } from "../../shared/types";
 import { removeProcessStep } from "../../shared/workflow";
 import { NOTE_KINDS, PROCESS_STATUSES, findArea, labelOf, newNote, newProcess, newStep, newWrittenSop, plural, toneOf } from "../model";
@@ -11,15 +11,25 @@ import { ProcessFlowModal } from "./process/ProcessFlowModal";
 import { StepFields } from "./process/StepFields";
 import { EmptyState, confirmDelete } from "./ui";
 
-export function ProcessesTab({ area, people, update, initialOpenId, onOpenSop }: {
+export type ProcessFocus = { id: string; stepId?: string };
+
+export function ProcessesTab({ active, area, people, update, focusProcess, onFocusProcess, onOpenSop }: {
+  active: boolean;
   area: Area;
   people: Person[];
   update: Update;
-  initialOpenId: string | null;
+  focusProcess: ProcessFocus | null;
+  onFocusProcess: (focus: ProcessFocus | null) => void;
   onOpenSop: (sopId: string) => void;
 }) {
   const [name, setName] = useState("");
-  const [openId, setOpenId] = useState<string | null>(initialOpenId);
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    if (!focusProcess) return;
+    setOpenId(focusProcess.id);
+    onFocusProcess(null);
+  }, [focusProcess, onFocusProcess]);
 
   const add = (event: FormEvent) => {
     event.preventDefault();
@@ -27,7 +37,7 @@ export function ProcessesTab({ area, people, update, initialOpenId, onOpenSop }:
     const process = newProcess(name.trim());
     update((draft) => void findArea(draft, area.id).processes.push(process));
     setName("");
-    setOpenId(process.id);
+    onFocusProcess({ id: process.id });
   };
 
   return (
@@ -49,9 +59,11 @@ export function ProcessesTab({ area, people, update, initialOpenId, onOpenSop }:
       {area.processes.length === 0 ? (
         <EmptyState title="No processes yet" body="Break this area into the work that happens here. Each process adds equipment to this area on the map." />
       ) : (
-        <Accordion variant="separated" radius="md" value={openId} onChange={setOpenId} chevronPosition="left">
+        <Accordion variant="separated" radius="md" value={active ? focusProcess?.id ?? openId : null} onChange={setOpenId}
+          chevronPosition="left" transitionDuration={0} keepMounted={false}>
           {area.processes.map((process, index) => (
-            <ProcessItem key={process.id} area={area} people={people} process={process} index={index} update={update} autoFocus={initialOpenId === process.id} onOpenSop={onOpenSop} />
+            <ProcessItem key={process.id} area={area} people={people} process={process} index={index} update={update}
+              focus={focusProcess?.id === process.id ? focusProcess : null} onOpenSop={onOpenSop} />
           ))}
         </Accordion>
       )}
@@ -59,19 +71,33 @@ export function ProcessesTab({ area, people, update, initialOpenId, onOpenSop }:
   );
 }
 
-function ProcessItem({ area, people, process, index, update, autoFocus, onOpenSop }: {
+function ProcessItem({ area, people, process, index, update, focus, onOpenSop }: {
   area: Area;
   people: Person[];
   process: Process;
   index: number;
   update: Update;
-  autoFocus: boolean;
+  focus: ProcessFocus | null;
   onOpenSop: (sopId: string) => void;
 }) {
   const [stepText, setStepText] = useState("");
   const [noteText, setNoteText] = useState("");
   const [noteKind, setNoteKind] = useState<NoteKind>("improvement");
-  const [showFlow, setShowFlow] = useState(false);
+  const control = useRef<HTMLButtonElement>(null);
+  const targetStep = useRef<HTMLInputElement>(null);
+  const newStepInput = useRef<HTMLInputElement>(null);
+
+  useLayoutEffect(() => {
+    if (!focus) return;
+    const target = targetStep.current ?? control.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: targetStep.current ? "center" : "start" });
+  }, [focus]);
+
+  useLayoutEffect(() => {
+    const input = newStepInput.current;
+    if (input && input === document.activeElement) input.scrollIntoView({ block: "nearest" });
+  }, [process.steps.length]);
 
   const edit = (recipe: (draft: Process) => void) =>
     update((draft) => {
@@ -155,7 +181,7 @@ function ProcessItem({ area, people, process, index, update, autoFocus, onOpenSo
 
   return (
     <Accordion.Item value={process.id}>
-      <Accordion.Control autoFocus={autoFocus}>
+      <Accordion.Control ref={control}>
         <Group justify="space-between" wrap="nowrap" gap="xs">
           <Stack gap={0} style={{ minWidth: 0 }}>
             <Text fw={600} truncate>
@@ -226,9 +252,7 @@ function ProcessItem({ area, people, process, index, update, autoFocus, onOpenSo
           <Stack gap={6}>
             <Group justify="space-between">
               <Text size="xs" fw={700} tt="uppercase" c="dimmed">Steps</Text>
-              <Button size="xs" variant="light" leftSection={<IconSitemap size={15} />} onClick={() => setShowFlow(true)}>
-                Open flow
-              </Button>
+              {!focus && <ProcessFlowModal process={process} edit={edit} />}
             </Group>
             {process.steps.map((step, stepIndex) => (
               <Paper key={step.id} withBorder p="xs">
@@ -236,6 +260,7 @@ function ProcessItem({ area, people, process, index, update, autoFocus, onOpenSo
                   <Group gap={4} wrap="nowrap">
                     <span className="step-number">{stepIndex + 1}</span>
                     <TextInput
+                      ref={focus?.stepId === step.id ? targetStep : undefined}
                       style={{ flex: 1 }}
                       size="xs"
                       aria-label={`Step ${stepIndex + 1}`}
@@ -268,7 +293,7 @@ function ProcessItem({ area, people, process, index, update, autoFocus, onOpenSo
               </Paper>
             ))}
             <form onSubmit={addStep}>
-              <TextInput size="xs" value={stepText} onChange={(event) => setStepText(event.currentTarget.value)} placeholder="Add a step and press Return" aria-label="New step" />
+              <TextInput ref={newStepInput} size="xs" value={stepText} onChange={(event) => setStepText(event.currentTarget.value)} placeholder="Add a step and press Return" aria-label="New step" />
             </form>
           </Stack>
 
@@ -341,7 +366,6 @@ function ProcessItem({ area, people, process, index, update, autoFocus, onOpenSo
           </Group>
         </Stack>
       </Accordion.Panel>
-      <ProcessFlowModal opened={showFlow} onClose={() => setShowFlow(false)} process={process} edit={edit} />
     </Accordion.Item>
   );
 }

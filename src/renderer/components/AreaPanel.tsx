@@ -7,7 +7,7 @@ import type { Update } from "../store";
 import { storage } from "../storage";
 import { ConnectionsTab } from "./ConnectionsTab";
 import { NotesTab, type NoteFocus } from "./NotesTab";
-import { ProcessesTab } from "./ProcessesTab";
+import { ProcessesTab, type ProcessFocus } from "./ProcessesTab";
 import { SopsTab } from "./SopsTab";
 import { HuePicker, confirmDelete } from "./ui";
 
@@ -18,6 +18,7 @@ export function AreaPanel({
   workspace,
   tab,
   focusProcess,
+  onFocusProcess,
   focusNote,
   onNoteFocusHandled,
   onTab,
@@ -31,7 +32,8 @@ export function AreaPanel({
   area: Area;
   workspace: Workspace;
   tab: PanelTab;
-  focusProcess: { id: string; request: number } | null;
+  focusProcess: ProcessFocus | null;
+  onFocusProcess: (focus: ProcessFocus | null) => void;
   focusNote: NoteFocus | null;
   onNoteFocusHandled: () => void;
   onTab: (tab: PanelTab) => void;
@@ -140,13 +142,14 @@ export function AreaPanel({
           ))}
         </Tabs.List>
         <ScrollArea className="panel-body" type="auto">
-          <Tabs.Panel value="processes">
+          <Tabs.Panel value="processes" keepMounted>
             <ProcessesTab
-              key={focusProcess?.request ?? 0}
+              active={tab === "processes"}
               area={area}
               people={workspace.people}
               update={update}
-              initialOpenId={focusProcess?.id ?? null}
+              focusProcess={focusProcess}
+              onFocusProcess={onFocusProcess}
               onOpenSop={onOpenSop}
             />
           </Tabs.Panel>
