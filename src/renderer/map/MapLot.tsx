@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from "react";
-import { Html, Line, useGLTF, useTexture } from "@react-three/drei";
+import { Line, useGLTF, useTexture } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
 import { IconBan, IconCheck, IconFlag3 } from "@tabler/icons-react";
 import { Box3, BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, SRGBColorSpace, Vector3, type Mesh } from "three";
@@ -11,6 +11,7 @@ import { KIND_MODELS, modelUrl } from "./assets";
 import courtyardPaint from "./courtyard.svg";
 import yardPaint from "./loading-yard.svg";
 import { lotAddress } from "./mapAreaListModel";
+import { MapLabel } from "./MapCanvas";
 import { CoverageBadge, type MapCoverage } from "./MapCoverage";
 import { lotCenter, type Cell } from "./mapView";
 
@@ -59,13 +60,13 @@ export function LotPreview({ cell, moving, block }: { cell: Cell; moving: boolea
         depthTest={false} depthWrite={false} toneMapped={false} renderOrder={3} />
       <Line points={points} segments lineWidth={2.25} color={ink} transparent
         depthTest={false} depthWrite={false} toneMapped={false} renderOrder={4} />
-      <Html position={[0, 0.6, 0]} zIndexRange={[28, 27]} style={{ pointerEvents: "none" }}>
+      <MapLabel position={[0, 0.6, 0]} kind="preview">
         <span className={`map-preview${block ? " blocked" : ""}`}>
           <Icon size={14} aria-hidden />
           <span>{message}</span>
           {block?.reason !== "boundary" && <span className="preview-address">{lotAddress(cell)}</span>}
         </span>
-      </Html>
+      </MapLabel>
     </group>
   );
 }
@@ -155,7 +156,7 @@ export function MapLot({ cell, kind, hue, name, processes, openNotes = 0, select
         ))}
       </Suspense>
       {selected && <Line points={corners} segments lineWidth={3} color="#2468c1" />}
-      <Html position={[-0.32, DECK + heroHeight + 0.48, -0.32]} center zIndexRange={selected ? [26, 22] : [20, 12]} style={{ pointerEvents: onSelect ? "auto" : "none" }}>
+      <MapLabel position={[-0.32, DECK + heroHeight + 0.48, -0.32]} kind="area" selected={selected}>
         <button type="button" className={`map-label${selected ? " selected" : ""}${coverage ? " map-label-coverage" : ""}`} style={{ "--lot-accent": `hsl(${hue} 58% 48%)` } as CSSProperties}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
@@ -167,7 +168,7 @@ export function MapLot({ cell, kind, hue, name, processes, openNotes = 0, select
           {openNotes > 0 && <span className="map-label-badge"><IconFlag3 size={10} stroke={2} />{openNotes}</span>}
           {coverage && <CoverageBadge coverage={coverage} />}
         </button>
-      </Html>
+      </MapLabel>
     </group>
   );
 }

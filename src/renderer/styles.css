@@ -71,10 +71,10 @@ body { background: #eceef2; -webkit-font-smoothing: antialiased; }
 .map-area-row[aria-current="true"] { border-color: #99b6f1; background: var(--mantine-color-blue-0); }
 .map-area-row-detail { display: block; color: var(--mantine-color-dimmed); font-size: 12px; font-weight: 400; }
 .map-area-address { flex: none; color: var(--mantine-color-dimmed); font: 600 12px/1 ui-monospace, monospace; }
-.stage:has(.map-surface-list) > .hint { width: max-content; max-width: calc(100% - 48px); }
-.stage:has(.map-surface-list) > .hint .mantine-Group-root { flex-wrap: nowrap; }
-.stage:has(.map-surface-list) > .hint .mantine-Text-root { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.stage:has(.map-surface-list) > .hint button { flex: none; }
+.stage > .hint { width: max-content; max-width: calc(100% - 48px); }
+.stage > .hint .mantine-Group-root { flex-wrap: nowrap; }
+.stage > .hint .mantine-Text-root { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.stage > .hint button { flex: none; }
 
 .zoom-controls, .bearing-controls {
   position: absolute; bottom: 14px; display: flex; gap: 2px; align-items: center; z-index: 30;
@@ -90,6 +90,12 @@ body { background: #eceef2; -webkit-font-smoothing: antialiased; }
 }
 .hint, .followups { z-index: 30; }
 
+.map-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+.map-anchor { position: absolute; top: 0; left: 0; width: max-content; display: grid; z-index: var(--label-order); }
+.map-anchor:not([style]) { visibility: hidden; }
+.map-anchor:focus-within { z-index: 1; }
+.map-anchor[data-overlap]:not(:focus-within) { opacity: 0; }
+.map-anchor:not([data-overlap]) .map-label:not(:disabled) { pointer-events: auto; }
 .map-label, .map-preview {
   position: relative; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
   min-height: 26px; padding: 0 8px; border-radius: 5px; border: 1px solid #aab7ad;
@@ -100,7 +106,7 @@ body { background: #eceef2; -webkit-font-smoothing: antialiased; }
 .map-label { cursor: pointer; }
 .map-label::before { content: ""; width: 4px; height: 14px; background: var(--lot-accent); border-radius: 2px; flex: none; }
 .map-label::after, .map-preview::after {
-  content: ""; position: absolute; left: 50%; top: 100%; height: 7px; border-left: 1px solid #61776e; pointer-events: none;
+  content: ""; position: absolute; left: var(--stem-x, 50%); top: 100%; height: var(--stem-height, 7px); border-left: 1px solid #61776e; pointer-events: none;
 }
 .map-label-name { max-width: 156px; overflow: hidden; text-overflow: ellipsis; }
 @media (hover: hover) { .map-label:hover:not(:disabled) { border-color: #4a695e; background: white; } }
@@ -113,11 +119,11 @@ body { background: #eceef2; -webkit-font-smoothing: antialiased; }
   background: #f5dfac; color: #67451e; font-size: 10px; font-weight: 700;
 }
 .map-preview {
-  width: max-content; max-width: 240px; transform: translate(-50%, calc(-100% - 9px));
+  width: max-content; max-width: 240px;
   padding-block: 5px; white-space: normal; overflow-wrap: anywhere; line-height: 1.2;
   background: #f1f8ef; color: #23584c; border-color: #668b7d;
 }
-.map-preview::after { color: inherit; border-color: currentColor; height: 9px; }
+.map-preview::after { color: inherit; border-color: currentColor; }
 .map-preview.blocked { background: #fff5ef; color: #873929; border-color: #a66958; }
 .map-preview svg, .preview-address { flex: none; }
 .preview-address { padding-left: 6px; border-left: 1px solid currentColor; font: 600 10px/1 ui-monospace, monospace; }
@@ -128,7 +134,7 @@ body { background: #eceef2; -webkit-font-smoothing: antialiased; }
   font: 600 11.5px/1.3 system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .map-area-row .map-coverage-badge { margin-left: auto; align-self: center; }
-.map-label-coverage { display: grid; grid-auto-flow: column; justify-items: start; gap: 3px 5px; padding: 4px 6px; }
+.map-label-coverage { display: grid; grid-template-columns: max-content auto; justify-items: start; gap: 3px 5px; padding: 4px 6px; }
 .map-label-coverage::before { display: none; }
 .map-label-coverage .map-coverage-badge { grid-row: 2; grid-column: 1 / -1; }
 .labels-hidden .map-label-coverage { display: inline-flex; padding: 2px; min-height: 0; }

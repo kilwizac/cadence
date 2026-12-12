@@ -1,10 +1,9 @@
-import { useMemo, type ComponentProps } from "react";
-import { Html } from "@react-three/drei";
+import { useMemo } from "react";
 import { Shape, Vector2, Vector3 } from "three";
 import type { Flow } from "../../shared/types";
+import { MapLabel, type ProjectLabel } from "./MapCanvas";
 import { offsetPath, routeFlows, type FloorPoint, type FlowRoute, type LotPositions } from "./flowRouting";
 
-type ProjectLabel = NonNullable<ComponentProps<typeof Html>["calculatePosition"]>;
 const floorShape = (contour: FloorPoint[]) => new Shape(contour.map(([x, z]) => new Vector2(x, -z)));
 
 function marking(points: FloorPoint[], active: boolean) {
@@ -97,9 +96,9 @@ function Route({ route: { flow, points }, active, dim, outsideTrace, order }: { 
         <meshBasicMaterial color={active ? "#075952" : outsideTrace ? "#a8b5a9" : dim ? "#667b75" : "#3d6460"} depthWrite={false} toneMapped={false} />
       </mesh>
       {!dim && Boolean(flow.label?.trim()) && (
-        <Html center position={[anchor[0], 0, anchor[1]]} calculatePosition={projectLabel} zIndexRange={[9, 1]} style={{ pointerEvents: "none" }}>
+        <MapLabel position={[anchor[0], 0, anchor[1]]} kind="flow" project={projectLabel} selected={active}>
           <span className={active ? "flow-tag selected" : "flow-tag"}>{flow.label}</span>
-        </Html>
+        </MapLabel>
       )}
     </group>
   );

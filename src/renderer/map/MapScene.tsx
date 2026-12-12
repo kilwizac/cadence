@@ -1,5 +1,5 @@
 import { Component, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
+import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { MapControls } from "@react-three/drei";
 import { Vector3, type OrthographicCamera } from "three";
 import { ActionIcon, Button, Paper, Tooltip } from "@mantine/core";
@@ -8,6 +8,7 @@ import type { Area, AreaKind, Flow } from "../../shared/types";
 import { canPlace, openNotes, placementBlock } from "../model";
 import { FlowRoutes } from "./FlowRoutes";
 import { MapAreaList } from "./MapAreaList";
+import { MapCanvas } from "./MapCanvas";
 import { describeCoverage, type MapCoverage } from "./MapCoverage";
 import { LotPreview, MapLot } from "./MapLot";
 import { SiteBoard } from "./SiteBoard";
@@ -89,10 +90,9 @@ function Map3D(props: SceneProps) {
   const [labels, setLabels] = useState(true);
   return (
     <div className={labels ? "canvas" : "canvas labels-hidden"}>
-      <Canvas orthographic shadows="percentage" flat frameloop="demand" dpr={[1, 2]}
-        camera={{ position: [20, 20, 20], zoom: 40, near: 0.1, far: 200 }}>
+      <MapCanvas showLabels={labels}>
         <Scene {...props} handle={handle} turn={turn} />
-      </Canvas>
+      </MapCanvas>
       <Paper className="zoom-controls" withBorder p={4} role="group" aria-label="Map framing">
         <MapButton label="Zoom out" onClick={() => handle.current?.zoomBy(1 / 1.25)}><IconMinus /></MapButton>
         <MapButton label="Zoom in" onClick={() => handle.current?.zoomBy(1.25)}><IconPlus /></MapButton>
@@ -127,11 +127,21 @@ function MapButton({ label, pressed, onClick, children }: { label: string; press
   );
 }
 
-function CameraRig({ handle, turn, areas, selectedId }: Pick<Props, "areas" | "selectedId"> & { handle: RefObject<MapHandle | null>; turn: number }) {
+function CameraRig({ handle, turn, areas, selectedId, placing }: Pick<Props, "areas" | "selectedId"> & {
+  handle: RefObject<MapHandle | null>;
+  turn: number;
+  placing: boolean;
+}) {
   const controls = useThree((state) => state.controls) as unknown as Controls | null;
   const camera = useThree((state) => state.camera) as OrthographicCamera;
   const { width, height } = useThree((state) => state.size);
   const invalidate = useThree((state) => state.invalidate);
+  const framing = useRef<"areas" | "site" | "manual">("areas");
+  const beforePlacement = useRef<{ count: number; framing: typeof framing.current; target: Vector3; zoom: number } | null>(null);
+  const interacting = useRef(false);
+  const start = useCallback(() => { interacting.current = true; }, []);
+  const change = useCallback(() => { if (interacting.current) framing.current = "manual"; }, []);
+  const end = useCallback(() => { interacting.current = false; }, []);
   const orient = useCallback(() => {
     if (!controls) return;
     const { sin, cos } = viewpoint(turn);
@@ -143,6 +153,7 @@ function CameraRig({ handle, turn, areas, selectedId }: Pick<Props, "areas" | "s
 
   const fit = useCallback((wholeSite = false) => {
     if (!controls || !width || !height) return;
+    framing.current = wholeSite ? "site" : "areas";
     const frame = frameMap(wholeSite ? [] : areas, turn, width, height);
     controls.target.set(frame.x, 0, frame.z);
     camera.zoom = frame.zoom;
@@ -152,6 +163,7 @@ function CameraRig({ handle, turn, areas, selectedId }: Pick<Props, "areas" | "s
   useImperativeHandle(handle, () => ({
     fit,
     zoomBy: (factor) => {
+      framing.current = "manual";
       camera.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, camera.zoom * factor));
       camera.updateProjectionMatrix();
       controls?.update();
@@ -159,18 +171,31 @@ function CameraRig({ handle, turn, areas, selectedId }: Pick<Props, "areas" | "s
     },
   }), [camera, controls, fit, invalidate]);
 
-  const framed = useRef<boolean | null>(null);
-  const populated = areas.length > 0;
   useLayoutEffect(() => {
-    if (!controls || !width || !height || framed.current === populated) return;
-    framed.current = populated;
-    fit();
-  }, [controls, fit, populated, width, height]);
+    if (!controls || !width || !height) return;
+    const previous = beforePlacement.current;
+    if (placing && !previous) {
+      beforePlacement.current = { count: areas.length, framing: framing.current, target: controls.target.clone(), zoom: camera.zoom };
+      return fit(true);
+    }
+    if (!placing && previous) {
+      beforePlacement.current = null;
+      if (areas.length > previous.count) return fit();
+      framing.current = previous.framing;
+      if (framing.current === "manual") {
+        controls.target.copy(previous.target);
+        camera.zoom = previous.zoom;
+        camera.updateProjectionMatrix();
+        return orient();
+      }
+    }
+    if (framing.current !== "manual") fit(framing.current === "site");
+  }, [areas.length, camera, controls, fit, height, orient, placing, width]);
 
   const selected = areas.find((area) => area.id === selectedId);
   const selectedX = selected?.x, selectedY = selected?.y;
   useLayoutEffect(() => {
-    if (!controls || selectedX === undefined || selectedY === undefined || !width || !height) return;
+    if (!controls || framing.current !== "manual" || selectedX === undefined || selectedY === undefined || !width || !height) return;
     const { x, z } = lotCenter({ x: selectedX, y: selectedY });
     const target = new Vector3(x, 0.5, z);
     const point = target.clone().project(camera);
@@ -179,8 +204,9 @@ function CameraRig({ handle, turn, areas, selectedId }: Pick<Props, "areas" | "s
     controls.target.copy(target);
     controls.update();
     invalidate();
-  }, [camera, controls, height, invalidate, selectedX, selectedY, width]);
-  return <MapControls makeDefault enableRotate={false} enableDamping={false} screenSpacePanning={false} zoomToCursor minZoom={MIN_ZOOM} maxZoom={MAX_ZOOM} />;
+  }, [camera, controls, height, invalidate, selectedX, selectedY, turn, width]);
+  return <MapControls makeDefault enableRotate={false} enableDamping={false} screenSpacePanning={false} zoomToCursor
+    minZoom={MIN_ZOOM} maxZoom={MAX_ZOOM} onStart={start} onChange={change} onEnd={end} />;
 }
 
 function Scene({ areas, flows, selectedId, tracedFlowIds, placement, onSelect, onPlace, onMove, coverage, handle, turn }: SceneProps & { handle: RefObject<MapHandle | null>; turn: number }) {
@@ -265,7 +291,7 @@ function Scene({ areas, flows, selectedId, tracedFlowIds, placement, onSelect, o
   if (!surface) return null;
   return (
     <>
-      <CameraRig handle={handle} turn={turn} areas={areas} selectedId={selectedId} />
+      <CameraRig handle={handle} turn={turn} areas={areas} selectedId={selectedId} placing={placement !== null} />
       <hemisphereLight args={["#f1f5ff", "#a8a38c", 1.48]} />
       <directionalLight position={[-9, 14, 6]} color="#fff1d7" intensity={2.65} castShadow shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-15} shadow-camera-right={15} shadow-camera-top={15} shadow-camera-bottom={-15}

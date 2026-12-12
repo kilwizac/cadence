@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, Group, Paper, Stack, Text, TextInput, Title, UnstyledButton } from "@mantine/core";
 import type { Area } from "../../shared/types";
 import { plural } from "../model";
@@ -53,7 +53,14 @@ function AddressForm({ areas, moving, onConfirm }: { areas: Area[]; moving?: Are
 export function MapAreaList({ areas, coverage, selectedId, placing, unavailable, onSelect, onPlace, onMove }: Props) {
   const titleId = useId();
   const title = useRef<HTMLHeadingElement>(null);
+  const selectedRow = useRef<HTMLLIElement>(null);
+  const placement = useRef<HTMLDivElement>(null);
   const lot = placing ? firstFreeLot(areas) : null;
+  useLayoutEffect(() => {
+    const target = placing ? placement.current : selectedRow.current;
+    target?.scrollIntoView({ block: "nearest" });
+  }, [placing, selectedId]);
+
   const place = (cell: Cell) => {
     title.current?.focus({ preventScroll: true });
     onPlace(cell);
@@ -67,7 +74,7 @@ export function MapAreaList({ areas, coverage, selectedId, placing, unavailable,
       {unavailable && <Text role="alert" size="sm" c="dimmed">The 3D map is unavailable. You can keep working in the area list.</Text>}
       <Stack className="map-area-list-content" gap="md">
         {placing && (
-          <Paper withBorder radius="md" p="sm">
+          <Paper ref={placement} withBorder radius="md" p="sm">
             {lot ? (
               <>
                 <Group justify="space-between" gap="xs">
@@ -88,7 +95,7 @@ export function MapAreaList({ areas, coverage, selectedId, placing, unavailable,
               const selected = selectedId === area.id;
               const measure = coverage?.get(area.id);
               return (
-                <li key={area.id}>
+                <li key={area.id} ref={selected ? selectedRow : undefined}>
                   <UnstyledButton className="map-area-row" aria-label={[`${name}, ${address}, ${details}`, measure?.detail].filter(Boolean).join(", ")}
                     aria-current={selected || undefined} onClick={() => onSelect(area.id)}>
                     <span>{name}<span className="map-area-row-detail">{details}</span></span>
