@@ -16,14 +16,15 @@ Cadence is a local-first desktop app for turning tribal knowledge into a living 
 ### Isometric 3D Site Map & Handoffs
 - **Build your operational layout:** Place any of nine area types on an [18×18 site board](docs/screenshots/map-overview.png), then drag lots to reorganize. A 2×2 outline previews each drop; if it is blocked, the map names the overlapping area or marks the site boundary.
 - **Equipment grows with your work:** Each process you add populates equipment props on that area's lot, giving you an at-a-glance sense of where work is concentrated.
-- **Explore from every angle:** Pan, zoom, frame your areas or the full site grid, rotate the camera across four compass bearings, and toggle map labels on or off.
+- **Explore from every angle:** Frame your areas or the full site grid. The frame stays fitted when you rotate the map, resize the window, or open an area. Pan or zoom to take manual control. Choosing a spot for another area shows the full grid; canceling restores your previous view.
+- **Read a crowded site:** Area labels move apart and take priority over handoff labels. When there isn't room for every label, zoom in or use **Area list**. Select an area to prioritize its label and see its handoffs in **Flows**.
 - **Place and move lots without 3D:** In **Area list**, choose the first open 2×2 lot or enter its top-left address, such as `B04`. Select an existing area and use **Move to address** to relocate it. The list works by keyboard and opens automatically if the 3D map cannot load.
 - **See approved SOP coverage:** Turn on **Approved SOP coverage** on the map or in the area list. A label of `2/3 covered` means two of that area's three processes link to at least one approved SOP. Areas without processes say **No processes**.
 - **Map handoffs between areas:** Connect areas with labeled directional routes. Select an area for adjacent handoffs, or open its **Flows** tab and trace **Upstream** or **Downstream**. The same handoffs appear as a list so you can follow a branch without using the 3D view.
 
 ### Processes, RACI & Editable Flow Diagrams
 - **Track maturity:** Move every process from `Not mapped` → `Mapped` → `Documented` → `Optimized`, assign an owner, and define Responsible, Accountable, Consulted, and Informed (RACI) roles.
-- **Capture step details:** Record step types (`Action`, `Decision`, `Handoff`, `Wait`), responsible roles, systems/tools, and estimated durations.
+- **Capture step details:** Record step types (`Action`, `Decision`, `Handoff`, `Wait`), responsible roles, systems/tools, and estimated durations. Press Return to add steps in succession. Switching tabs within an area keeps the open process and its unfinished step and note inputs.
 - **Visual workflow editor:** Open any process as a flow diagram to connect steps and branch decision outcomes. Search **Jump to step** by number or text to center a step at readable size, or use **Fit flow** to see the whole process.
 - **Check a workflow before sharing it:** Open **Route check** to find a decision without outcomes, a branch or jump with an invalid destination, or a step unreachable from step 1. Select a finding to open that step and repair its connections.
 
@@ -49,7 +50,7 @@ Cadence is a local-first desktop app for turning tribal knowledge into a living 
 - **[Insights dashboard](docs/screenshots/insights.png):** See process status by area, approved SOP coverage, open notes by kind (`Improvement`, `Come back to`, `Issue`, `Question`) and age, mapped handoffs, and upcoming or overdue SOP reviews.
 - **Close documentation gaps:** Open a coverage gap to go to the exact process. Link an existing SOP or choose **Write an SOP** to start a draft already linked to that process. The gap closes when a linked SOP is approved.
 - **Assign and triage follow-ups:** In an area's **Notes** tab, edit an existing note, assign a person, or set a due date without losing its process link. In **Follow-ups**, combine an assignee (or **Unassigned**) with **Overdue**, **Due today**, **Upcoming**, or **No due date**. Resolve a note there or select it to open the original.
-- **Spotlight search (`⌘K` on macOS, `Ctrl+K` on Windows and Linux):** Open a matching area, process, SOP, or open note. Choosing a note scrolls it into view, even if the Notes tab was showing resolved items.
+- **Spotlight search (`⌘K` on macOS, `Ctrl+K` on Windows and Linux):** Find an area or process by name or lot address, or open an SOP or open note. Search for step text to see the area, process, and step number, then choose a match to edit that exact step. Choosing a note scrolls it into view, even if the Notes tab was showing resolved items.
 
 ![Follow-ups for Harbor Works showing assignees, overdue items, and notes due today across three areas](docs/screenshots/follow-ups.png)
 
